@@ -4,12 +4,18 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Data and trained models are rebuilt, never committed
-data/
-models/
+# Data and trained models are rebuilt, never committed.
+# Anchored with a leading slash so the code package src/fpl/data/ is NOT ignored.
+/backend/data/
+/backend/artifacts/
 
 # Notebook checkpoints
 .ipynb_checkpoints/
 
+# Frontend (added in step 11)
+node_modules/
+.next/
+
 # Secrets
 .env
+.env.*

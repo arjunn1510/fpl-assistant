@@ -12,9 +12,24 @@ A web app. You enter your FPL team ID and it tells you:
 - Settings live in `configs/*.yaml`. Seeds are fixed.
 - **`README.md`** is updated after every new feature or change: what the project does, how to run it, current results, known limits.
 - **`PLAN.md`** (this file) is kept up to date as decisions change.
-- Git is local only, with a commit per working step. No pushing. `data/` and `models/` are never committed.
+- Git is local only, with a commit per working step. No pushing. `backend/data/` and `backend/artifacts/` are never committed.
 - Dev servers are run by the user only.
 - Every step shows the command and its output.
+
+## Repo layout
+```
+backend/                 Python 3.12 + uv
+  configs/               settings (seed, seasons, hyperparameters)
+  src/fpl/data/          step 1: download, cache, validate
+  src/fpl/features/      step 2: model inputs from past fixtures only
+  src/fpl/training/      steps 3-6: split, baselines, train, evaluate, run log
+  src/fpl/inference/     step 7: predict next gameweeks
+  src/fpl/advisor/       steps 8-9: best XI, captain, transfers
+  src/fpl/api/           step 10: FastAPI
+  tests/  notebooks/
+  data/  artifacts/      gitignored: raw data, trained models, run log
+frontend/                step 11: Next.js page
+```
 
 ## Tools
 | Tool | Used for |
@@ -35,7 +50,7 @@ A web app. You enter your FPL team ID and it tells you:
 
 ## Data
 - **History:** vaastav/Fantasy-Premier-League `data/<season>/gws/merged_gw.csv`. Season folders exist for 2016-17 to 2026-27. Weekly updates stopped after 2024-25 and were replaced by three major updates per season.
-- **Live data:** official FPL API (no key), with timeouts and caching to `data/raw/`:
+- **Live data:** official FPL API (no key), with timeouts and caching to `backend/data/raw/`:
   - `bootstrap-static/`: players, prices, `status`, `chance_of_playing_next_round`, `news`
   - `element-summary/{id}/`: this season's per-gameweek history
   - `fixtures/`: opponents and difficulty
@@ -69,7 +84,7 @@ A web app. You enter your FPL team ID and it tells you:
    - overall MAE, plus MAE by position and by minutes band (0, 1–59, 60+)
    - feature importance
    - training vs validation MAE, to check for overfitting
-   - save the model and log the run to `runs.csv`
+   - save the model and log the run to `backend/artifacts/runs.csv`
 9. **Predict:** the same feature code on live data, adjusted for chance of playing.
 
 ## Models (each must beat the last in the backtest)
@@ -84,20 +99,21 @@ A web app. You enter your FPL team ID and it tells you:
 ### Phase A: Predictor
 - **Step 0, setup:**
   - git, uv, packages
-  - folders, `.gitignore`, `configs/train.yaml`
-  - README.md and PLAN.md
-- **Step 1, `fetch.py`:** download and cache, row counts, season check, schema validation.
-- **Step 2, `features.py`:**
+  - `backend/` and `frontend/` folders, one backend package per pipeline stage
+  - `.gitignore`, `configs/train.yaml`
+  - README.md (root, backend, frontend) and PLAN.md
+- **Step 1, `data/fetch.py`:** download and cache, row counts, season check, schema validation.
+- **Step 2, `features/build.py`:**
   - rolling points, minutes and xG/xA (3 and 5); home/away; fixture difficulty; price; position
   - fatigue proxies (minutes last game, starts in last 3)
   - a leakage test
 - **Step 3:** time-based split and rolling backtest.
 - **Step 4:** baselines.
-- **Step 5, `train.py`:** Ridge, then LightGBM. Results table: overall MAE plus MAE by position and by minutes band, then feature importance.
-- **Step 6:** run log in `runs.csv`.
+- **Step 5, `training/train.py`:** Ridge, then LightGBM. Results table: overall MAE plus MAE by position and by minutes band, then feature importance.
+- **Step 6:** run log in `backend/artifacts/runs.csv`.
 
 ### Phase B: Predictions
-- **Step 7, `predict.py`:** points per fixture for the next 3 gameweeks.
+- **Step 7, `inference/predict.py`:** points per fixture for the next 3 gameweeks.
   - Availability is a probability: multiply by chance of playing.
   - Hard zero only for players definitely out (injured, suspended or unavailable status with 0% chance).
   - Output, per player: predicted points, expected minutes, fixture count, availability, and a "limited data" flag for players with few recent games.
@@ -114,10 +130,10 @@ A web app. You enter your FPL team ID and it tells you:
   - **Explanations**, for example: "A → B: +4.2 pts over 3 GWs after the −4 hit; 2 home games; 95% chance of playing."
 
 ### Phase D: App
-- **Step 10, FastAPI (`src/fpl/api.py`):**
+- **Step 10, FastAPI (`backend/src/fpl/api/`):**
   - `/predictions` and `/advice/{team_id}`
   - validated input, timeouts, generic errors
-- **Step 11, Next.js page (`web/`):**
+- **Step 11, Next.js page (`frontend/`):**
   - XI, captain, bench, transfers with reasons
   - expected minutes, fixture count and "limited data" labels
 
