@@ -6,9 +6,11 @@ seed: 42
 history_seasons: [2022-23, 2023-24, 2024-25, 2025-26, 2026-27]
 
 # Time-based split (checked in step 1: 2022-23 to 2025-26 are complete, GW 1-38).
-seasons:
-  train: [2022-23, 2023-24]
-  valid: 2024-25
+# Rolling backtest: each fold trains on older seasons and validates on the next one.
+split:
+  folds:
+    - {train: [2022-23], valid: 2023-24}
+    - {train: [2022-23, 2023-24], valid: 2024-25}
   test: 2025-26   # touched once, at the very end
 
 # Look-back windows (in fixtures) for rolling features.

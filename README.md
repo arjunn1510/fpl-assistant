@@ -15,8 +15,9 @@ PLAN.md     The full plan and decisions
 | 0 | Project setup | ✅ done |
 | 1 | Fetch and cache data | ✅ done |
 | 2 | Features | ✅ done |
-| 3–4 | Time-based split + baselines | ⏳ next |
-| 5–6 | Models, run log | — |
+| 3–4 | Time-based split + baselines | ✅ done |
+| 5 | Ridge + LightGBM | ⏳ next |
+| 6 | Run log | — |
 | 7 | Next-gameweek predictions | — |
 | 8–9 | Best XI and transfer advisor | — |
 | 10–11 | FastAPI + web page | — |
@@ -29,6 +30,7 @@ uv sync          # install exact versions from uv.lock
 uv run pytest    # run tests
 uv run python -m fpl.data.fetch       # step 1: download + cache data, check columns
 uv run python -m fpl.features.build   # step 2: build features, print a summary
+uv run python -m fpl.training.baselines   # steps 3-4: backtest folds + baseline MAE
 ```
 
 ## Features (step 2)
@@ -49,7 +51,16 @@ Form resets each season for now (players are matched by a per-season id).
   2025-26 introduced defensive-contribution points (scoring rules changed).
 
 ## Results
-None yet.
+MAE = average points a prediction is off by (lower is better). Rolling backtest, two folds:
+
+| Model | train 22-23 → valid 23-24 | train 22-24 → valid 24-25 | valid 24-25, players with 60+ min |
+|---|---|---|---|
+| Global mean | 1.478 | 1.436 | 2.483 |
+| Global median | 1.068 | 1.159 | 3.440 |
+| **Last-5 average (bar to beat)** | **1.007** | **1.056** | **2.452** |
+
+60% of rows are players who didn't play (0 points), which makes overall MAE look small.
+The 60+ minutes column is the one that matters for picking a team: there, last-5 barely beats a constant.
 
 ## Known limits
 See "Known limits" in [PLAN.md](PLAN.md).

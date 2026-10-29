@@ -70,6 +70,10 @@ frontend/                step 11: Next.js page
 - **Step 2 decisions:**
   - Double-gameweek fixtures share the features from before the gameweek. A test covers this, including a double gameweek as a player's first.
   - Form resets each season (per-season `element` id). Upgrade later with a stable cross-season id.
+- **Steps 3-4 findings:**
+  - Backtest folds live in `configs/train.yaml` (`split.folds`).
+  - The last-5 average is the best baseline: MAE 1.007 and 1.056.
+  - 60% of rows have 0 minutes, which makes overall MAE flattering. Judge models on the overall number **and** the 60+ minutes band, where last-5 is 2.452, barely better than a constant.
   - `difficulty` comes from the archive's end-of-season fixtures file. FPL sometimes revises these ratings mid-season, so there's a small possible leak. Accepted for now.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
