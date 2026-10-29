@@ -13,8 +13,9 @@ PLAN.md     The full plan and decisions
 | Step | What | Status |
 |---|---|---|
 | 0 | Project setup | ✅ done |
-| 1 | Fetch and cache data | ⏳ next |
-| 2–6 | Features, split, baselines, models, run log | — |
+| 1 | Fetch and cache data | ✅ done |
+| 2 | Features | ⏳ next |
+| 3–6 | Split, baselines, models, run log | — |
 | 7 | Next-gameweek predictions | — |
 | 8–9 | Best XI and transfer advisor | — |
 | 10–11 | FastAPI + web page | — |
@@ -25,7 +26,16 @@ Requires [uv](https://docs.astral.sh/uv/).
 cd backend
 uv sync          # install exact versions from uv.lock
 uv run pytest    # run tests
+uv run python -m fpl.data.fetch   # step 1: download + cache data, check columns
 ```
+
+## Data
+- **History:** [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League), `merged_gw.csv` + `fixtures.csv` per season.
+- **Seasons used:** 2022-23, 2023-24 (train), 2024-25 (validate), 2025-26 (final test), 2026-27 (live, GW 1–6 in the archive).
+  Older seasons are skipped: no xG/xA or `starts` before 2022-23.
+- **Live:** official FPL API (`bootstrap-static`, `fixtures`), cached once per day.
+- **Quirks found:** pre-2019 files are Latin-1 encoded; 2024-25 has 322 Assistant Manager ("AM") rows to drop;
+  2025-26 introduced defensive-contribution points (scoring rules changed).
 
 ## Results
 None yet.

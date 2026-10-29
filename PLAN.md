@@ -59,11 +59,14 @@ frontend/                step 11: Next.js page
   - which seasons are complete
   - which seasons have xG
   - **schema validation:** it fails clearly if required columns are missing
-- **Split, decided by step 1:**
-  - **If 2025-26 is complete:** train 2022-23 + 2023-24, validate 2024-25, final test 2025-26.
-  - **If not:** train 2022-23, validate 2023-24, final test 2024-25.
-  - Older seasons without xG may be added to training. LightGBM handles the blanks.
+- **Split (confirmed in step 1: 2022-23 to 2025-26 are complete, GW 1-38):**
+  - Train 2022-23 + 2023-24, validate 2024-25, final test 2025-26.
+  - Seasons before 2022-23 are not used: they have no xG/xA or `starts`.
   - The final test season is used **once**, at the end.
+- **Step 1 findings:**
+  - 2024-25 has 322 Assistant Manager ("AM") rows: drop in step 2.
+  - 2025-26 added defensive-contribution points, so scoring rules changed. That makes it a realistic test season.
+  - `xP` (FPL's own expected points) exists but is **not** used as a feature: its timing is unclear, so it could leak.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
