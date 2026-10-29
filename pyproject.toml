@@ -1,0 +1,25 @@
+[project]
+name = "fpl"
+version = "0.1.0"
+description = "FPL points predictor and squad/transfer advisor"
+readme = "README.md"
+authors = [
+    { name = "Arjun Kumar" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "lightgbm>=4.7.0",
+    "pandas>=3.1.0",
+    "pyyaml>=6.0.3",
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.7,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

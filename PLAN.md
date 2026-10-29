@@ -1,0 +1,137 @@
+# FPL Assistant plan
+
+## Goal
+A web app. You enter your FPL team ID and it tells you:
+- **Next gameweek:** best XI, bench order, captain and vice-captain, and who to replace if injured or tired.
+- **Transfers:** whether to make one, judged over the **next 3 gameweeks**, with a plain-English reason for each suggestion.
+
+**Learning style:** each step is built, explained (what and why), and shown with its commands and output before moving on.
+
+## Project rules
+- Python 3.12 with **uv** (`uv.lock` committed). **pnpm** for the web page.
+- Settings live in `configs/*.yaml`. Seeds are fixed.
+- **`README.md`** is updated after every new feature or change: what the project does, how to run it, current results, known limits.
+- **`PLAN.md`** (this file) is kept up to date as decisions change.
+- Git is local only, with a commit per working step. No pushing. `data/` and `models/` are never committed.
+- Dev servers are run by the user only.
+- Every step shows the command and its output.
+
+## Tools
+| Tool | Used for |
+|---|---|
+| requests | Downloads, with timeouts and caching |
+| pandas / numpy | Loading, cleaning, features (most of the work) |
+| scikit-learn | Ridge and MAE |
+| lightgbm | Main model |
+| pulp | Optimizer for XI and transfers |
+| pyyaml | Config |
+| pytest | Tests |
+| FastAPI, Next.js | The app |
+
+## Prediction target
+**FPL points scored in one fixture.** Each row is one player in one fixture; `merged_gw.csv` is already shaped this way.
+- Double gameweek: add up both fixtures.
+- Blank gameweek: 0.
+
+## Data
+- **History:** vaastav/Fantasy-Premier-League `data/<season>/gws/merged_gw.csv`. Season folders exist for 2016-17 to 2026-27. Weekly updates stopped after 2024-25 and were replaced by three major updates per season.
+- **Live data:** official FPL API (no key), with timeouts and caching to `data/raw/`:
+  - `bootstrap-static/`: players, prices, `status`, `chance_of_playing_next_round`, `news`
+  - `element-summary/{id}/`: this season's per-gameweek history
+  - `fixtures/`: opponents and difficulty
+  - `entry/{team_id}/event/{gw}/picks/` and `entry/{team_id}/history/`: your squad, bank, transfer history
+- **Step 1 checks:**
+  - which seasons are complete
+  - which seasons have xG
+  - **schema validation:** it fails clearly if required columns are missing
+- **Split, decided by step 1:**
+  - **If 2025-26 is complete:** train 2022-23 + 2023-24, validate 2024-25, final test 2025-26.
+  - **If not:** train 2022-23, validate 2023-24, final test 2024-25.
+  - Older seasons without xG may be added to training. LightGBM handles the blanks.
+  - The final test season is used **once**, at the end.
+- **Rolling backtest:**
+  - Train up to season N, validate on N+1, then repeat one season later.
+  - A model counts as better only if it wins in every round.
+
+## How training works (the pipeline)
+1. **Load:** pandas reads each season and stacks them. Each row is one player in one fixture.
+2. **Clean:**
+   - consistent column names
+   - a stable player ID across seasons
+   - price in £m
+   - sort by player, season, gameweek and kickoff time
+3. **Features:** `groupby(player)` + `shift(1)` + `rolling(3/5).mean()`, so a fixture only sees earlier fixtures. `shift(1)` is what prevents leakage.
+4. **X and y:** X is the feature columns, y is the points in that fixture.
+5. **Split** by season.
+6. **Baselines:** global mean and last-5 average.
+7. **Train:** `fit`, then `predict`, then MAE. Same pattern for every model.
+8. **Inspect:**
+   - overall MAE, plus MAE by position and by minutes band (0, 1–59, 60+)
+   - feature importance
+   - training vs validation MAE, to check for overfitting
+   - save the model and log the run to `runs.csv`
+9. **Predict:** the same feature code on live data, adjusted for chance of playing.
+
+## Models (each must beat the last in the backtest)
+1. Global-mean baseline
+2. Last-5-average baseline (the bar to beat)
+3. Ridge linear regression
+4. One LightGBM with position as a feature
+5. Per-position models, only if the backtest shows a clear gain
+
+## Steps (stop and show results after each)
+
+### Phase A: Predictor
+- **Step 0, setup:**
+  - git, uv, packages
+  - folders, `.gitignore`, `configs/train.yaml`
+  - README.md and PLAN.md
+- **Step 1, `fetch.py`:** download and cache, row counts, season check, schema validation.
+- **Step 2, `features.py`:**
+  - rolling points, minutes and xG/xA (3 and 5); home/away; fixture difficulty; price; position
+  - fatigue proxies (minutes last game, starts in last 3)
+  - a leakage test
+- **Step 3:** time-based split and rolling backtest.
+- **Step 4:** baselines.
+- **Step 5, `train.py`:** Ridge, then LightGBM. Results table: overall MAE plus MAE by position and by minutes band, then feature importance.
+- **Step 6:** run log in `runs.csv`.
+
+### Phase B: Predictions
+- **Step 7, `predict.py`:** points per fixture for the next 3 gameweeks.
+  - Availability is a probability: multiply by chance of playing.
+  - Hard zero only for players definitely out (injured, suspended or unavailable status with 0% chance).
+  - Output, per player: predicted points, expected minutes, fixture count, availability, and a "limited data" flag for players with few recent games.
+
+### Phase C: Advisor
+- **Step 8, best XI:**
+  - formation rules (1 GK, ≥3 DEF, ≥2 MID, ≥1 FWD), bench order
+  - captain and vice-captain from available starters, next gameweek
+- **Step 9, transfers:**
+  - **Explicit inputs:** squad, bank, free transfers (estimated, with override), hit cost.
+  - Search 0 to 2 transfers, max 3 players per club, within budget.
+  - Score = predicted points over the next 3 gameweeks, minus hits.
+  - *Limit:* form is frozen at today's value, and only the fixtures change.
+  - **Explanations**, for example: "A → B: +4.2 pts over 3 GWs after the −4 hit; 2 home games; 95% chance of playing."
+
+### Phase D: App
+- **Step 10, FastAPI (`src/fpl/api.py`):**
+  - `/predictions` and `/advice/{team_id}`
+  - validated input, timeouts, generic errors
+- **Step 11, Next.js page (`web/`):**
+  - XI, captain, bench, transfers with reasons
+  - expected minutes, fixture count and "limited data" labels
+
+## Known limits
+- Selling price is approximated by the current price, because the real value needs login.
+- Free transfers are estimated, and you can override them.
+- Fatigue ignores European and cup games.
+- Availability isn't calibrated yet. The archive has no past injury statuses, so calibration waits until we've collected live data ourselves.
+- The 3-gameweek transfer score freezes form.
+
+## Tests
+- **Leakage:** a fixture's features never use its own result.
+- **Schema:** missing columns fail clearly.
+- **XI:** valid formation; captain and vice-captain are different available starters.
+- **Transfers:** budget respected, max 3 per club, hit cost applied, unavailable players never brought in.
+- **Double and blank gameweeks:** points summed, or 0.
+- **API:** both endpoints, including an invalid team ID.

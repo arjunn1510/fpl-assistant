@@ -1,0 +1,18 @@
+# All training settings live here, not in code.
+seed: 42
+
+# Filled in after step 1 confirms which seasons are complete.
+seasons:
+  train: []
+  valid: null
+  test: null
+
+# Look-back windows (in fixtures) for rolling features.
+rolling_windows: [3, 5]
+
+lgbm:
+  objective: regression_l1   # optimise MAE directly
+  n_estimators: 500
+  learning_rate: 0.05
+  num_leaves: 31
+  min_child_samples: 50

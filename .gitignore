@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Data and trained models are rebuilt, never committed
+data/
+models/
+
+# Notebook checkpoints
+.ipynb_checkpoints/
+
+# Secrets
+.env
