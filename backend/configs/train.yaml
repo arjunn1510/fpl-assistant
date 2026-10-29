@@ -1,11 +1,15 @@
 # All training settings live here, not in code.
 seed: 42
 
-# Filled in after step 1 confirms which seasons are complete.
+# Seasons downloaded from the vaastav archive. xG/xA and "starts" only exist from 2022-23,
+# so older seasons are left out. 2026-27 is the live, incomplete season.
+history_seasons: [2022-23, 2023-24, 2024-25, 2025-26, 2026-27]
+
+# Time-based split (checked in step 1: 2022-23 to 2025-26 are complete, GW 1-38).
 seasons:
-  train: []
-  valid: null
-  test: null
+  train: [2022-23, 2023-24]
+  valid: 2024-25
+  test: 2025-26   # touched once, at the very end
 
 # Look-back windows (in fixtures) for rolling features.
 rolling_windows: [3, 5]
