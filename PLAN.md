@@ -74,6 +74,11 @@ frontend/                step 11: Next.js page
   - Backtest folds live in `configs/train.yaml` (`split.folds`).
   - The last-5 average is the best baseline: MAE 1.007 and 1.056.
   - 60% of rows have 0 minutes, which makes overall MAE flattering. Judge models on the overall number **and** the 60+ minutes band, where last-5 is 2.452, barely better than a constant.
+- **Step 5 findings:**
+  - LightGBM beats last-5 in both folds: 0.804 vs 1.007 and 0.848 vs 1.056. No overfitting.
+  - For starters (60+ minutes) the gain is small: 2.24 vs 2.45. Ridge matches LightGBM there.
+  - Objective question for step 6: `regression_l1` (MAE) pulls predictions toward the median. The advisor sums expected points, which is a **mean**. Compare with `regression` (squared error) on MAE **and** on how well it ranks starters.
+  - The model is not saved yet. Step 7 retrains on all complete seasons and saves to `artifacts/`.
   - `difficulty` comes from the archive's end-of-season fixtures file. FPL sometimes revises these ratings mid-season, so there's a small possible leak. Accepted for now.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.

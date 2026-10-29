@@ -16,8 +16,8 @@ PLAN.md     The full plan and decisions
 | 1 | Fetch and cache data | ✅ done |
 | 2 | Features | ✅ done |
 | 3–4 | Time-based split + baselines | ✅ done |
-| 5 | Ridge + LightGBM | ⏳ next |
-| 6 | Run log | — |
+| 5 | Ridge + LightGBM | ✅ done |
+| 6 | Run log | ⏳ next |
 | 7 | Next-gameweek predictions | — |
 | 8–9 | Best XI and transfer advisor | — |
 | 10–11 | FastAPI + web page | — |
@@ -31,6 +31,7 @@ uv run pytest    # run tests
 uv run python -m fpl.data.fetch       # step 1: download + cache data, check columns
 uv run python -m fpl.features.build   # step 2: build features, print a summary
 uv run python -m fpl.training.baselines   # steps 3-4: backtest folds + baseline MAE
+uv run python -m fpl.training.train       # step 5: Ridge + LightGBM vs last-5 baseline
 ```
 
 ## Features (step 2)
@@ -57,10 +58,16 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
 |---|---|---|---|
 | Global mean | 1.478 | 1.436 | 2.483 |
 | Global median | 1.068 | 1.159 | 3.440 |
-| **Last-5 average (bar to beat)** | **1.007** | **1.056** | **2.452** |
+| Last-5 average (bar to beat) | 1.007 | 1.056 | 2.452 |
+| Ridge | 1.025 | 1.036 | 2.226 |
+| **LightGBM** | **0.804** | **0.848** | 2.244 |
+
+- LightGBM beats last-5 in both folds (about 20% lower MAE). No overfitting: train MAE 0.83 vs validation 0.80–0.85.
+- Most of the gain is on players who didn't play (0.13 vs 0.32). For 60+ minute starters the gain is about 9%, and Ridge is just as good there.
+- Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 
 60% of rows are players who didn't play (0 points), which makes overall MAE look small.
-The 60+ minutes column is the one that matters for picking a team: there, last-5 barely beats a constant.
+The 60+ minutes column is the one that matters for picking a team.
 
 ## Known limits
 See "Known limits" in [PLAN.md](PLAN.md).

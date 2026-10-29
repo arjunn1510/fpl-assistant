@@ -16,6 +16,9 @@ split:
 # Look-back windows (in fixtures) for rolling features.
 rolling_windows: [3, 5]
 
+ridge:
+  alpha: 1.0   # how strongly coefficients are pulled toward 0 (bigger = simpler model)
+
 lgbm:
   objective: regression_l1   # optimise MAE directly
   n_estimators: 500
