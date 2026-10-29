@@ -67,6 +67,10 @@ frontend/                step 11: Next.js page
   - 2024-25 has 322 Assistant Manager ("AM") rows: drop in step 2.
   - 2025-26 added defensive-contribution points, so scoring rules changed. That makes it a realistic test season.
   - `xP` (FPL's own expected points) exists but is **not** used as a feature: its timing is unclear, so it could leak.
+- **Step 2 decisions:**
+  - Double-gameweek fixtures share the features from before the gameweek. A test covers this, including a double gameweek as a player's first.
+  - Form resets each season (per-season `element` id). Upgrade later with a stable cross-season id.
+  - `difficulty` comes from the archive's end-of-season fixtures file. FPL sometimes revises these ratings mid-season, so there's a small possible leak. Accepted for now.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
