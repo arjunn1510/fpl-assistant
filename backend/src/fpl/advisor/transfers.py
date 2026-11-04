@@ -8,14 +8,14 @@ How: integer programming (pulp). Every player gets yes/no variables ("in my squa
 """
 
 import argparse
-import json
 
 import pandas as pd
 import pulp
 import yaml
 
-from fpl.advisor.xi import MIN_OUTFIELD, SQUAD_SHAPE, fetch_picks
-from fpl.data.fetch import CONFIG, FPL_API, download, fetch_live
+from fpl.advisor.team import SeasonNotStarted, TeamNotFound, load_team
+from fpl.advisor.xi import MIN_OUTFIELD, SQUAD_SHAPE
+from fpl.data.fetch import CONFIG
 from fpl.inference.predict import PREDICTIONS
 
 
@@ -89,6 +89,18 @@ def choose(options: list[dict], free: int, hit_cost: int) -> dict:
     return max(options, key=lambda o: (round(o["net"], 1), -o["n"]))
 
 
+def recommend(players: pd.DataFrame, squad: set[int], bank: int, free: int, settings: dict) -> tuple[list[dict], dict]:
+    """Solve for exactly 0..max_transfers transfers, charge hits, and pick the best. Impossible counts are left out."""
+    # shortcut: selling price = current price (the real one needs your login); upgrade with an authenticated API call.
+    budget = int(players.loc[list(squad), "cost"].sum()) + bank
+    options = []
+    for n in range(settings["max_transfers"] + 1):
+        result = best_squad(players, squad, budget, n, settings["max_per_club"])
+        if result is not None:  # 0 transfers always fits: the current squad already obeys the rules
+            options.append(result | {"n": n})
+    return options, choose(options, free, settings["hit_cost"])
+
+
 def explain(out_ids: set[int], in_ids: set[int], players: pd.DataFrame, gws: list[int]) -> list[str]:
     """One plain-English line per transfer, pairing outs and ins of the same position."""
     p = players.assign(total=players[gws].sum(axis=1))
@@ -133,40 +145,19 @@ def main() -> None:
     if not PREDICTIONS.exists():
         raise SystemExit(f"error: {PREDICTIONS} not found: run `uv run python -m fpl.inference.predict` first")
 
-    folder = fetch_live()
-    events = json.loads((folder / "bootstrap-static.json").read_text(encoding="utf-8"))["events"]
-    current_gw = next((e["id"] for e in events if e["is_current"]), None)
-    if current_gw is None:
-        raise SystemExit("error: the season has not started yet: no squad to read")
     try:
-        picks = fetch_picks(args.team, current_gw, folder)
-    except ValueError as e:
+        team = load_team(args.team)
+    except (TeamNotFound, SeasonNotStarted) as e:
         raise SystemExit(f"error: {e}")
-    history_path = folder / "entry" / f"{args.team}-history.json"
-    download(FPL_API.format(endpoint=f"entry/{args.team}/history"), history_path)
-    history = json.loads(history_path.read_text(encoding="utf-8"))
-
     free = args.free_transfers
     if free is None:
-        free = estimate_free_transfers(history["current"], history["chips"], settings["max_free"])
+        free = estimate_free_transfers(team.history["current"], team.history["chips"], settings["max_free"])
     players, gws = wide(pd.read_csv(PREDICTIONS))
-    current = {p["element"] for p in picks["picks"]}
-    bank = picks["entry_history"]["bank"]
-    # shortcut: selling price = current price (the real one needs your login); upgrade with an authenticated API call.
-    budget = int(players.loc[list(current), "cost"].sum()) + bank
 
-    print(f"Team {args.team}: bank £{bank / 10:.1f}m, {free} free transfer(s) (estimated unless overridden), "
+    print(f"Team {args.team}: bank £{team.bank / 10:.1f}m, {free} free transfer(s) (estimated unless overridden), "
           f"looking at GW {gws[0]}-{gws[-1]}\n")
-    options = []
-    for n in range(settings["max_transfers"] + 1):
-        result = best_squad(players, current, budget, n, settings["max_per_club"])
-        if result is None:
-            print(f"{n} transfer(s): no valid squad (budget or club limits)")
-            continue
-        options.append(result | {"n": n})
-
-    best = choose(options, free, settings["hit_cost"])
-    base = options[0]["points"]  # 0 transfers is always possible: the current squad already fits the rules
+    options, best = recommend(players, team.squad, team.bank, free, settings)
+    base = options[0]["points"]
     print("transfers | predicted XI points | hit | net  | vs no transfer")
     for o in options:
         print(f"{o['n']:>9} | {o['points']:>19.1f} | {-o['hit']:>3} | {o['net']:>4.1f} | {o['net'] - base:+.1f}")

@@ -21,7 +21,8 @@ PLAN.md     The full plan and decisions
 | 7 | Final test + next-3-gameweek predictions | ✅ done |
 | 8 | Best XI, bench, captain | ✅ done |
 | 9 | Transfer advisor | ✅ done |
-| 10–11 | FastAPI + web page | ⏳ next |
+| 10 | FastAPI | ✅ done |
+| 11 | Web page | ⏳ next |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
@@ -37,6 +38,7 @@ uv run python -m fpl.training.final       # step 7: final test once, train on al
 uv run python -m fpl.inference.predict     # step 7: predict next 3 GWs -> artifacts/predictions.csv
 uv run python -m fpl.advisor.xi --team <id>   # step 8: best XI, bench order, captain for next GW
 uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # step 9: best 0-2 transfers
+uv run uvicorn fpl.api.main:app --port 8000   # step 10: API (you start it); docs at http://127.0.0.1:8000/docs
 ```
 
 ## Features (step 2)
@@ -94,6 +96,10 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
   within budget (squad value + bank), max 3 per club, never buying a ruled-out player. Then it subtracts hits
   (-4 per transfer beyond the free ones) and recommends the best; ties go to fewer transfers. About 4 s per run.
   Free transfers are estimated from your history (wildcard/free hit weeks don't use any); override with `--free-transfers`.
+- **API (step 10):** `GET /predictions?gw=&position=&limit=&offset=` (paged, best first) and
+  `GET /advice/{team_id}?free_transfers=` (best XI + captain for the next GW, transfer options and reasons).
+  Input is validated (bad values get 422), an unknown team gets 404, FPL being down gets 502, and errors are generic.
+  CORS allows only `FPL_CORS_ORIGINS` (default `http://localhost:3000`). At most 2 advice requests run at once (else 429).
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 

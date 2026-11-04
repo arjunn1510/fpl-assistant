@@ -5,11 +5,10 @@ Run from backend/:  uv run python -m fpl.advisor.xi --team <your FPL team id>
 """
 
 import argparse
-import json
 
 import pandas as pd
 
-from fpl.data.fetch import FPL_API, download, fetch_live
+from fpl.advisor.team import SeasonNotStarted, TeamNotFound, load_team
 from fpl.inference.predict import PREDICTIONS
 
 # FPL formation rules: exactly 1 GK, and at least this many of each outfield position, 11 players in total.
@@ -46,12 +45,9 @@ def best_xi(squad: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def fetch_picks(team_id: int, gw: int, folder) -> dict:
-    """A team's picks for gameweek `gw`: `picks` (the 15 players) and `entry_history` (bank, value). Cached per day."""
-    path = folder / "entry" / f"{team_id}-gw{gw}.json"
-    if not download(FPL_API.format(endpoint=f"entry/{team_id}/event/{gw}/picks"), path):
-        raise ValueError(f"FPL team {team_id} not found (or it has no team for gameweek {gw})")
-    return json.loads(path.read_text(encoding="utf-8"))
+def next_gw_squad(preds: pd.DataFrame, squad: set[int]) -> pd.DataFrame:
+    """The squad's rows from predictions.csv for the next gameweek, indexed by player id."""
+    return preds[(preds["GW"] == preds["GW"].min()) & preds["element"].isin(squad)].set_index("element")
 
 
 def main() -> None:
@@ -63,18 +59,11 @@ def main() -> None:
     if not PREDICTIONS.exists():
         raise FileNotFoundError(f"{PREDICTIONS} not found: run `uv run python -m fpl.inference.predict` first")
 
-    folder = fetch_live()
-    events = json.loads((folder / "bootstrap-static.json").read_text(encoding="utf-8"))["events"]
-    current = next((e["id"] for e in events if e["is_current"]), None)
-    if current is None:
-        raise ValueError("the season has not started yet: no squad to read")
-
     preds = pd.read_csv(PREDICTIONS)
     next_gw = preds["GW"].min()
     try:
-        squad = preds[(preds["GW"] == next_gw) & preds["element"].isin([p["element"] for p in fetch_picks(team_id, current, folder)["picks"]])]
-        result = best_xi(squad.set_index("element"))
-    except ValueError as e:
+        result = best_xi(next_gw_squad(preds, load_team(team_id).squad))
+    except (TeamNotFound, SeasonNotStarted, ValueError) as e:
         raise SystemExit(f"error: {e}")
 
     # Display: XI as GK, DEF, MID, FWD; the bench stays in substitution order from best_xi.

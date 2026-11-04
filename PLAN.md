@@ -107,6 +107,12 @@ frontend/                step 11: Next.js page
   - Each option forces *exactly* n transfers, so "1 transfer" can be impossible (e.g. nothing affordable): it is then skipped.
   - The score counts XI points only (bench = 0), so the solver happily buys the cheapest bench players.
   - Free-transfer estimate: 1 per gameweek, rolls over to 5, wildcard/free hit weeks free. One-off FPL gifts are not known.
+- **Step 10 decisions:**
+  - `advisor/team.py` holds the "read a team from FPL" code, shared by both CLIs and the API.
+  - New dependencies: `fastapi` (the API), `uvicorn` (the server that runs it), and `httpx2` for tests (dev only).
+  - Endpoints are plain `def`, so FastAPI runs them in worker threads and the 4 s solver doesn't block other requests.
+  - The concurrency cap is per process (in memory). Move it to Redis per client if this is ever deployed.
+  - The API reads `predictions.csv` and doesn't refresh it: run `fpl.inference.predict` daily.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
