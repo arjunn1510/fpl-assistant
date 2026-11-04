@@ -71,7 +71,7 @@ def future_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
 def per_gameweek(future: pd.DataFrame, players: pd.DataFrame, gws: list[int], limited_games: int) -> pd.DataFrame:
     """One row per (player, gameweek). Double gameweek: points summed. Blank gameweek: 0 points, 0 fixtures."""
     grid = pd.MultiIndex.from_product([players["id"], gws], names=["element", "GW"])
-    by_gw = future.groupby(["element", "GW"]).agg(n_fixtures=("fixture", "size"), pred_points=("pred", "sum"))
+    by_gw = future.groupby(["element", "GW"]).agg(n_fixtures=("fixture", "size"), n_home=("was_home", "sum"), pred_points=("pred", "sum"))
     out = by_gw.reindex(grid, fill_value=0).reset_index()
 
     # Per-player facts, taken from the next fixture (frozen form) or 0 if the player has no fixture ahead.

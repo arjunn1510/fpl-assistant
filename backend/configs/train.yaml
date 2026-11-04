@@ -35,3 +35,10 @@ compare_lgbm_objectives: [regression_l1, regression]
 predict:
   horizon: 3              # gameweeks ahead (next GW + 2)
   limited_data_games: 3   # fewer games than this this season -> "limited data" flag
+
+# Step 9: transfer advisor (FPL rules).
+transfers:
+  max_transfers: 2   # search 0, 1 and 2 transfers
+  max_free: 5        # unused free transfers roll over up to this many
+  hit_cost: 4        # points per transfer beyond the free ones
+  max_per_club: 3

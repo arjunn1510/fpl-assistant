@@ -46,12 +46,12 @@ def best_xi(squad: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def fetch_squad(team_id: int, gw: int, folder) -> list[int]:
-    """The 15 player ids in a team for gameweek `gw`. Cached per day."""
+def fetch_picks(team_id: int, gw: int, folder) -> dict:
+    """A team's picks for gameweek `gw`: `picks` (the 15 players) and `entry_history` (bank, value). Cached per day."""
     path = folder / "entry" / f"{team_id}-gw{gw}.json"
     if not download(FPL_API.format(endpoint=f"entry/{team_id}/event/{gw}/picks"), path):
         raise ValueError(f"FPL team {team_id} not found (or it has no team for gameweek {gw})")
-    return [p["element"] for p in json.loads(path.read_text(encoding="utf-8"))["picks"]]
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def main() -> None:
@@ -72,7 +72,7 @@ def main() -> None:
     preds = pd.read_csv(PREDICTIONS)
     next_gw = preds["GW"].min()
     try:
-        squad = preds[(preds["GW"] == next_gw) & preds["element"].isin(fetch_squad(team_id, current, folder))]
+        squad = preds[(preds["GW"] == next_gw) & preds["element"].isin([p["element"] for p in fetch_picks(team_id, current, folder)["picks"]])]
         result = best_xi(squad.set_index("element"))
     except ValueError as e:
         raise SystemExit(f"error: {e}")

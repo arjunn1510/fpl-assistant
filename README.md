@@ -20,8 +20,8 @@ PLAN.md     The full plan and decisions
 | 6 | Run log + objective comparison | ✅ done |
 | 7 | Final test + next-3-gameweek predictions | ✅ done |
 | 8 | Best XI, bench, captain | ✅ done |
-| 9 | Transfer advisor | ⏳ next |
-| 10–11 | FastAPI + web page | — |
+| 9 | Transfer advisor | ✅ done |
+| 10–11 | FastAPI + web page | ⏳ next |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
@@ -36,6 +36,7 @@ uv run python -m fpl.training.train       # steps 5-6: Ridge + LightGBM vs last-
 uv run python -m fpl.training.final       # step 7: final test once, train on all seasons, save model
 uv run python -m fpl.inference.predict     # step 7: predict next 3 GWs -> artifacts/predictions.csv
 uv run python -m fpl.advisor.xi --team <id>   # step 8: best XI, bench order, captain for next GW
+uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # step 9: best 0-2 transfers
 ```
 
 ## Features (step 2)
@@ -88,6 +89,11 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
 - **Best XI (step 8):** your team id is the number in the URL of your FPL points page. Starts the best GK, the
   top 3 DEF / 2 MID / 1 FWD, then the 4 best remaining outfielders (exact, no optimiser needed). Bench: spare GK,
   then outfielders best first. Captain and vice: the two best starters who are not ruled out.
+- **Transfers (step 9):** integer programming with `pulp` + the HiGHS solver. For exactly 0, 1 and 2 transfers it
+  finds the squad with the most predicted XI points (best XI and captain each gameweek) over the next 3 gameweeks,
+  within budget (squad value + bank), max 3 per club, never buying a ruled-out player. Then it subtracts hits
+  (-4 per transfer beyond the free ones) and recommends the best; ties go to fewer transfers. About 4 s per run.
+  Free transfers are estimated from your history (wildcard/free hit weeks don't use any); override with `--free-transfers`.
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 

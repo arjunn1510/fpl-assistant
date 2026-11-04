@@ -39,7 +39,7 @@ def test_future_fixtures_all_get_todays_form() -> None:
 
 def test_per_gameweek_sums_doubles_zeros_blanks_and_scales_by_availability() -> None:
     future = pd.DataFrame({
-        "element": [1, 1, 1], "GW": [3, 4, 4], "fixture": [10, 11, 12], "pred": [2.0, 3.0, 4.0],
+        "element": [1, 1, 1], "GW": [3, 4, 4], "fixture": [10, 11, 12], "was_home": [1, 1, 0], "pred": [2.0, 3.0, 4.0],
         "minutes_avg3": [80.0] * 3, "games_before": [5] * 3,
     })
     players = pd.DataFrame({
@@ -50,6 +50,7 @@ def test_per_gameweek_sums_doubles_zeros_blanks_and_scales_by_availability() -> 
     assert out.loc[(1, 3), "pred_points"] == 1.0           # 2.0 x 50% chance of playing
     assert out.loc[(1, 4), "n_fixtures"] == 2              # double gameweek
     assert out.loc[(1, 4), "pred_points"] == 3.5           # (3 + 4) x 50%
+    assert out.loc[(1, 4), "n_home"] == 1
     assert out.loc[(1, 5), "pred_points"] == 0             # blank gameweek
     assert out.loc[(1, 3), "exp_minutes"] == 40            # 80 x 50%
     assert out.loc[(2, 3), "pred_points"] == 0             # player with no fixtures at all

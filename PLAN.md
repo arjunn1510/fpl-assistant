@@ -101,6 +101,12 @@ frontend/                step 11: Next.js page
   - No `pulp` for the XI: forcing the top 3 DEF / 2 MID / 1 FWD and filling 4 places by points is provably optimal.
     `pulp` is kept for step 9, where transfers make the search genuinely hard.
   - Squad = the team's picks for the *current* gameweek, so transfers made for the next one show up only after the deadline.
+- **Step 9 decisions:**
+  - `pulp[highs]` added. pulp 4 no longer bundles the CBC solver, so the HiGHS extra (`highspy`) provides one.
+    pulp 4 also changed its API: variables come from `prob.add_variable_dict`, and `solve()` returns a stats object.
+  - Each option forces *exactly* n transfers, so "1 transfer" can be impossible (e.g. nothing affordable): it is then skipped.
+  - The score counts XI points only (bench = 0), so the solver happily buys the cheapest bench players.
+  - Free-transfer estimate: 1 per gameweek, rolls over to 5, wildcard/free hit weeks free. One-off FPL gifts are not known.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
