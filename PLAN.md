@@ -97,6 +97,10 @@ frontend/                step 11: Next.js page
   - Form is frozen at the next fixture for all 3 gameweeks; only the fixture details (home/away, difficulty) change.
   - Availability = `chance_of_playing_next_round`; empty means 1 if status is "a", else 0. Applied to all 3 gameweeks.
   - Expected minutes = minutes over the last 3 games x availability (a simple proxy, not a model).
+- **Step 8 decisions:**
+  - No `pulp` for the XI: forcing the top 3 DEF / 2 MID / 1 FWD and filling 4 places by points is provably optimal.
+    `pulp` is kept for step 9, where transfers make the search genuinely hard.
+  - Squad = the team's picks for the *current* gameweek, so transfers made for the next one show up only after the deadline.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
