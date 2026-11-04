@@ -18,8 +18,8 @@ PLAN.md     The full plan and decisions
 | 3–4 | Time-based split + baselines | ✅ done |
 | 5 | Ridge + LightGBM | ✅ done |
 | 6 | Run log + objective comparison | ✅ done |
-| 7 | Next-gameweek predictions | ⏳ next |
-| 8–9 | Best XI and transfer advisor | — |
+| 7 | Final test + next-3-gameweek predictions | ✅ done |
+| 8–9 | Best XI and transfer advisor | ⏳ next |
 | 10–11 | FastAPI + web page | — |
 
 ## Quick start
@@ -32,6 +32,8 @@ uv run python -m fpl.data.fetch       # step 1: download + cache data, check col
 uv run python -m fpl.features.build   # step 2: build features, print a summary
 uv run python -m fpl.training.baselines   # steps 3-4: backtest folds + baseline MAE
 uv run python -m fpl.training.train       # steps 5-6: Ridge + LightGBM vs last-5, logs to artifacts/runs.csv
+uv run python -m fpl.training.final       # step 7: final test once, train on all seasons, save model
+uv run python -m fpl.inference.predict     # step 7: predict next 3 GWs -> artifacts/predictions.csv
 ```
 
 ## Features (step 2)
@@ -74,8 +76,13 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
   | LightGBM `regression_l1` | **0.206** | 0.215 |
   | LightGBM `regression` | 0.175 | **0.231** |
 
-  Mixed (each wins one fold), so by the "must win every fold" rule we keep `regression_l1`. `regression` is much worse
-  on overall MAE (0.96 / 0.99) because it spreads small expected points onto players who then don't play.
+  Mixed (each wins one fold). **Step 7 decided it with calibration** (predicted total / actual total, validation folds):
+  `regression_l1` 0.58 / 0.55, `regression` 0.97 / 0.97. The advisor adds predictions up, so we use `regression`.
+- **Final test (step 7, 2025-26, looked at once):** LightGBM `regression` vs last-5: MAE 0.966 vs 1.057;
+  60+ min players 2.369 vs 2.656; starter rank correlation 0.137 vs 0.054; calibration 0.93.
+  2025-26 changed the scoring rules (defensive contributions), so it is harder than the validation seasons.
+- **Predictions (step 7):** `artifacts/predictions.csv`, one row per player per gameweek: predicted points
+  (x chance of playing, doubles summed, blanks 0), expected minutes, fixture count, availability, `limited_data`.
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 

@@ -75,6 +75,15 @@ def fetch_live() -> Path:
     return folder
 
 
+def fetch_player_summaries(folder: Path, player_ids: list[int]) -> Path:
+    """This season's match-by-match history and upcoming fixtures, one file per player (~700 requests, once a day)."""
+    out = folder / "element-summary"
+    for player_id in player_ids:
+        if not download(FPL_API.format(endpoint=f"element-summary/{player_id}"), out / f"{player_id}.json"):
+            raise FileNotFoundError(f"FPL API has no element-summary for player {player_id}")
+    return out
+
+
 def main() -> None:
     config = yaml.safe_load(CONFIG.read_text())
     fetch_history(config["history_seasons"])

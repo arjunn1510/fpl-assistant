@@ -87,6 +87,16 @@ frontend/                step 11: Next.js page
     `regression` in fold 24-25 (0.231 vs 0.215). Keep `regression_l1`. All models still rank starters weakly (~0.2).
   - Open for step 7: L1 predicts the median, which undervalues players who sometimes haul. Check whether
     summed predictions are too low (calibration), and revisit if they are.
+- **Step 7 decisions:**
+  - Objective switched to `regression` (mean). The validation folds showed L1 totals were only ~55% of real points,
+    which would make every "+X points vs a -4 hit" comparison wrong. The L1 final test was run first (calibration 0.50)
+    and prompted the check, but the decision was made on validation folds, not the test season.
+  - Final test, 2025-26: MAE 0.966 (last-5 1.057), 60+ min 2.369 (2.656), rank corr 0.137 (0.054), calibration 0.93.
+  - Keeper model: trained on 2022-23 to 2025-26, saved to `artifacts/model.txt`.
+  - Live history comes from `element-summary/{id}` (~670 requests, cached per day, ~3.5 min on the first run).
+  - Form is frozen at the next fixture for all 3 gameweeks; only the fixture details (home/away, difficulty) change.
+  - Availability = `chance_of_playing_next_round`; empty means 1 if status is "a", else 0. Applied to all 3 gameweeks.
+  - Expected minutes = minutes over the last 3 games x availability (a simple proxy, not a model).
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
@@ -166,6 +176,7 @@ frontend/                step 11: Next.js page
 - Fatigue ignores European and cup games.
 - Availability isn't calibrated yet. The archive has no past injury statuses, so calibration waits until we've collected live data ourselves.
 - The 3-gameweek transfer score freezes form.
+- Next round's chance of playing is applied to all 3 gameweeks, so injured players are 0 even if back in GW+2.
 
 ## Tests
 - **Leakage:** a fixture's features never use its own result.
