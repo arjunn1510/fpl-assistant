@@ -80,6 +80,13 @@ frontend/                step 11: Next.js page
   - Objective question for step 6: `regression_l1` (MAE) pulls predictions toward the median. The advisor sums expected points, which is a **mean**. Compare with `regression` (squared error) on MAE **and** on how well it ranks starters.
   - The model is not saved yet. Step 7 retrains on all complete seasons and saves to `artifacts/`.
   - `difficulty` comes from the archive's end-of-season fixtures file. FPL sometimes revises these ratings mid-season, so there's a small possible leak. Accepted for now.
+- **Step 6 findings:**
+  - Run log: `training/runlog.py` appends one row per (model, fold) to `artifacts/runs.csv`.
+  - New metric: starter rank correlation (Spearman per gameweek, 60+ min players, averaged).
+  - Objective comparison was mixed: `regression_l1` ranks starters better in fold 23-24 (0.206 vs 0.175),
+    `regression` in fold 24-25 (0.231 vs 0.215). Keep `regression_l1`. All models still rank starters weakly (~0.2).
+  - Open for step 7: L1 predicts the median, which undervalues players who sometimes haul. Check whether
+    summed predictions are too low (calibration), and revisit if they are.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.

@@ -1,7 +1,8 @@
 import pandas as pd
 import pytest
 
-from fpl.training.evaluate import mae_breakdown
+from fpl.training.evaluate import mae_breakdown, starter_rank_corr
+from fpl.training.runlog import log_run
 from fpl.training.split import folds
 from fpl.training.train import make_lgbm, make_ridge
 
@@ -43,3 +44,22 @@ def test_mae_breakdown() -> None:
     assert out["MID"] == 0.5
     assert out["FWD"] == 4
     assert out["0 (didn't play)"] == 0
+
+
+def test_starter_rank_corr_only_counts_starters_per_gameweek() -> None:
+    rows = pd.DataFrame({
+        "season": ["2024-25"] * 6, "GW": [1, 1, 1, 2, 2, 2],
+        "minutes": [90, 90, 0, 90, 90, 90],
+        "total_points": [2, 8, 15, 1, 5, 9],
+    })
+    # GW1: starters in perfect order (the 0-minute row is ignored). GW2: exactly backwards.
+    pred = pd.Series([1.0, 3.0, 0.0, 9.0, 5.0, 1.0])
+    assert starter_rank_corr(rows, pred, "total_points") == 0.0  # mean of +1 and -1
+    assert starter_rank_corr(rows.iloc[:3], pred.iloc[:3], "total_points") == 1.0
+
+
+def test_log_run_appends_without_repeating_the_header(tmp_path) -> None:
+    path = tmp_path / "artifacts" / "runs.csv"
+    log_run(pd.DataFrame({"model": ["a"], "mae": [1.0]}), path)
+    log_run(pd.DataFrame({"model": ["b"], "mae": [2.0]}), path)
+    assert list(pd.read_csv(path)["model"]) == ["a", "b"]

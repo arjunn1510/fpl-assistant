@@ -20,8 +20,13 @@ ridge:
   alpha: 1.0   # how strongly coefficients are pulled toward 0 (bigger = simpler model)
 
 lgbm:
-  objective: regression_l1   # optimise MAE directly
+  objective: regression_l1   # the chosen objective (used for feature importance and, in step 7, the saved model)
   n_estimators: 500
   learning_rate: 0.05
   num_leaves: 31
   min_child_samples: 50
+
+# Step 6: train one LightGBM per objective and compare them.
+#   regression_l1 = minimise absolute error -> predicts the MEDIAN (typical score)
+#   regression    = minimise squared error  -> predicts the MEAN (average score, what the advisor adds up)
+compare_lgbm_objectives: [regression_l1, regression]
