@@ -108,7 +108,8 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
   See [frontend/README.md](frontend/README.md).
 - **Advice backtest (step 13b):** replays 2024-25 week by week with real points, auto-subs and hits:
   advisor 2029 net, last-5 with the same optimiser 2029, advisor max 1 transfer 1942, no transfers 1636.
-  Transfers matter (~+390); the model doesn't yet make better decisions than last-5.
+  2023-24: advisor 2009, last-5 1960, no transfers 1345. Transfers matter a lot (+390 to +660 a season);
+  the model beats last-5 only slightly (0 and +49), within luck.
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 

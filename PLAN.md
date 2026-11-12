@@ -131,6 +131,10 @@ frontend/                step 11: Next.js page
     real points with auto-subs (formation kept legal; vice doubled if the captain doesn't play), hits deducted.
   - 2024-25, same GW1 squad for all: advisor 2029 net (2169 - 140 hits), last-5 average with the same optimiser 2029,
     advisor capped at 1 transfer (no hits) 1942, no transfers 1636.
+  - 2023-24 (model trained on 2022-23 only): advisor 2009 (2153 - 144), last-5 1960, no transfers 1345.
+    The model is ahead of last-5 by 0 and +49: slightly better, within luck. 2 transfers in 35-36 of 37 weeks both seasons.
+  - At GW1 form is empty (it resets each season), so the start squad goes mostly by price; in 2023-24 it even picked
+    Kane, who had left for Bayern (the archive still lists him at GW1; live data marks such players unavailable).
   - Transfers are worth ~+390 a season, and the hits paid off (+87 vs no hits). But the model's decisions are no better
     than last-5's: improving rank correlation is what would turn into points.
   - Limits: one season, no chips, no injury news in the archive (auto-subs only), selling price = current price.
