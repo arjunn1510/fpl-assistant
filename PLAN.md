@@ -113,6 +113,13 @@ frontend/                step 11: Next.js page
   - Endpoints are plain `def`, so FastAPI runs them in worker threads and the 4 s solver doesn't block other requests.
   - The concurrency cap is per process (in memory). Move it to Redis per client if this is ever deployed.
   - The API reads `predictions.csv` and doesn't refresh it: run `fpl.inference.predict` daily.
+- **Step 11 decisions:**
+  - One Server Component page: Next.js calls the API on its server, so the browser never talks to the API and
+    no client-side fetching library is needed. The API's CORS setting is now only for direct browser use.
+  - The form is `next/form`, so the team ID and free-transfer override live in the URL (`/?team=&ft=`).
+  - Cache Components is on (Next 16 default), so the URL-reading part sits inside `<Suspense>`; the header is static.
+  - No shadcn or form libraries: one input and one select don't need them. Add them if the page grows.
+  - The API returns club ids, not names, so the page shows no club column.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.

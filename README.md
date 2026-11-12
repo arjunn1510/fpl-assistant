@@ -1,11 +1,11 @@
 # FPL Assistant
 
-Predicts each Fantasy Premier League player's points for upcoming fixtures, then (later) recommends your best XI, captain and transfers. Built step by step as an ML learning project. See [PLAN.md](PLAN.md) for the full plan.
+Predicts each Fantasy Premier League player's points for upcoming fixtures, then recommends your best XI, captain and transfers. Built step by step as an ML learning project. See [PLAN.md](PLAN.md) for the full plan.
 
 ## Repo layout
 ```
 backend/    Python: data, features, model training, predictions, advisor, API  → backend/README.md
-frontend/   Next.js web page (step 11)                                       → frontend/README.md
+frontend/   Next.js web page                                                 → frontend/README.md
 PLAN.md     The full plan and decisions
 ```
 
@@ -22,7 +22,7 @@ PLAN.md     The full plan and decisions
 | 8 | Best XI, bench, captain | ✅ done |
 | 9 | Transfer advisor | ✅ done |
 | 10 | FastAPI | ✅ done |
-| 11 | Web page | ⏳ next |
+| 11 | Web page | ✅ done |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
@@ -40,6 +40,7 @@ uv run python -m fpl.advisor.xi --team <id>   # step 8: best XI, bench order, ca
 uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # step 9: best 0-2 transfers
 uv run uvicorn fpl.api.main:app --port 8000   # step 10: API (you start it); docs at http://127.0.0.1:8000/docs
 ```
+Then the web page (step 11), in a second terminal: `cd frontend && pnpm install && pnpm dev`, open http://localhost:3000.
 
 ## Features (step 2)
 One row per player per fixture, 15 features, all computed from **earlier gameweeks only**:
@@ -100,6 +101,8 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
   `GET /advice/{team_id}?free_transfers=` (best XI + captain for the next GW, transfer options and reasons).
   Input is validated (bad values get 422), an unknown team gets 404, FPL being down gets 502, and errors are generic.
   CORS allows only `FPL_CORS_ORIGINS` (default `http://localhost:3000`). At most 2 advice requests run at once (else 429).
+- **Web page (step 11):** enter a team ID, see the best XI with C/VC, the bench, transfer options and reasons.
+  See [frontend/README.md](frontend/README.md).
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 
