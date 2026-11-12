@@ -23,6 +23,8 @@ PLAN.md     The full plan and decisions
 | 9 | Transfer advisor | ✅ done |
 | 10 | FastAPI | ✅ done |
 | 11 | Web page | ✅ done |
+| 12 | Team/opponent strength features | ❌ tried, no gain, reverted |
+| 13b | Advice backtest (replay a season) | ✅ done |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
@@ -39,6 +41,7 @@ uv run python -m fpl.inference.predict     # step 7: predict next 3 GWs -> artif
 uv run python -m fpl.advisor.xi --team <id>   # step 8: best XI, bench order, captain for next GW
 uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # step 9: best 0-2 transfers
 uv run uvicorn fpl.api.main:app --port 8000   # step 10: API (you start it); docs at http://127.0.0.1:8000/docs
+uv run python -m fpl.advisor.backtest [--season 2024-25]   # step 13b: replay a season following the advice (~15 min)
 ```
 Then the web page (step 11), in a second terminal: `cd frontend && pnpm install && pnpm dev`, open http://localhost:3000.
 
@@ -103,6 +106,9 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
   CORS allows only `FPL_CORS_ORIGINS` (default `http://localhost:3000`). At most 2 advice requests run at once (else 429).
 - **Web page (step 11):** enter a team ID, see the best XI with C/VC, the bench, transfer options and reasons.
   See [frontend/README.md](frontend/README.md).
+- **Advice backtest (step 13b):** replays 2024-25 week by week with real points, auto-subs and hits:
+  advisor 2029 net, last-5 with the same optimiser 2029, advisor max 1 transfer 1942, no transfers 1636.
+  Transfers matter (~+390); the model doesn't yet make better decisions than last-5.
 - Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 - Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
 

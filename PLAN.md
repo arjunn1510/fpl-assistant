@@ -120,6 +120,20 @@ frontend/                step 11: Next.js page
   - Cache Components is on (Next 16 default), so the URL-reading part sits inside `<Suspense>`; the header is static.
   - No shadcn or form libraries: one input and one select don't need them. Add them if the page grows.
   - The API returns club ids, not names, so the page shows no club column.
+- **Step 12 finding (reverted):**
+  - Tried own-team and opponent strength: average xG created and conceded over the last 5 matches
+    (a side's xG = the sum of its players' xG), leak-free and double-gameweek safe.
+  - Worse in both folds for `lightgbm regression`: MAE 0.960 -> 0.971 and 0.992 -> 0.994, 60+ min 2.318 -> 2.328 and
+    2.206 -> 2.208, rank corr 0.175 -> 0.176 and 0.231 -> 0.226. Train MAE fell, so the extra columns were overfitting.
+  - `price` and `difficulty` already carry team quality and opponent strength. Code reverted; the runs stay in `runs.csv`.
+- **Step 13b findings (advice backtest, `advisor/backtest.py`):**
+  - Replays a validation season: model trained on earlier seasons only, form frozen per decision like live use,
+    real points with auto-subs (formation kept legal; vice doubled if the captain doesn't play), hits deducted.
+  - 2024-25, same GW1 squad for all: advisor 2029 net (2169 - 140 hits), last-5 average with the same optimiser 2029,
+    advisor capped at 1 transfer (no hits) 1942, no transfers 1636.
+  - Transfers are worth ~+390 a season, and the hits paid off (+87 vs no hits). But the model's decisions are no better
+    than last-5's: improving rank correlation is what would turn into points.
+  - Limits: one season, no chips, no injury news in the archive (auto-subs only), selling price = current price.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.
