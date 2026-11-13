@@ -78,15 +78,17 @@ def best_squad(players: pd.DataFrame, current: set[int], budget: int, n_transfer
     return {"points": stats.objective, "squad": chosen, "out": current - chosen, "in": chosen - current}
 
 
-def choose(options: list[dict], free: int, hit_cost: int) -> dict:
+def choose(options: list[dict], free: int, hit_cost: int, hit_margin: float = 0) -> dict:
     """Charge each option (`n` transfers, `points`) its hit, and return the one with the most points after hits.
 
+    An option that takes a hit must also beat the others by `hit_margin` points: the optimiser picks the players whose
+    predictions look best, and those are more often too high than too low, so a small predicted gain is often a loss.
     Ties go to fewer transfers: a free transfer saved is worth something the model doesn't count.
     """
     for o in options:
         o["hit"] = hit_cost * max(0, o["n"] - free)
         o["net"] = o["points"] - o["hit"]
-    return max(options, key=lambda o: (round(o["net"], 1), -o["n"]))
+    return max(options, key=lambda o: (round(o["net"] - (hit_margin if o["hit"] else 0), 1), -o["n"]))
 
 
 def recommend(players: pd.DataFrame, squad: set[int], bank: int, free: int, settings: dict) -> tuple[list[dict], dict]:
@@ -98,7 +100,7 @@ def recommend(players: pd.DataFrame, squad: set[int], bank: int, free: int, sett
         result = best_squad(players, squad, budget, n, settings["max_per_club"])
         if result is not None:  # 0 transfers always fits: the current squad already obeys the rules
             options.append(result | {"n": n})
-    return options, choose(options, free, settings["hit_cost"])
+    return options, choose(options, free, settings["hit_cost"], settings["hit_margin"])
 
 
 def explain(out_ids: set[int], in_ids: set[int], players: pd.DataFrame, gws: list[int]) -> list[str]:

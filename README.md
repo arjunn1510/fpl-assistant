@@ -27,6 +27,7 @@ PLAN.md     The full plan and decisions
 | 13a | Form carried across seasons | ❌ tried, worse early season, reverted |
 | 13b | Advice backtest (replay a season) | ✅ done |
 | 14 | Minutes model (3 LightGBM models) | ❌ tried, tie, reverted |
+| 15 | Hit rule: a hit must win by 8+ points | ✅ done, +38 / +44 / +94 a season |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
@@ -100,7 +101,8 @@ MAE = average points a prediction is off by (lower is better). Rolling backtest,
 - **Transfers (step 9):** integer programming with `pulp` + the HiGHS solver. For exactly 0, 1 and 2 transfers it
   finds the squad with the most predicted XI points (best XI and captain each gameweek) over the next 3 gameweeks,
   within budget (squad value + bank), max 3 per club, never buying a ruled-out player. Then it subtracts hits
-  (-4 per transfer beyond the free ones) and recommends the best; ties go to fewer transfers. About 4 s per run.
+  (-4 per transfer beyond the free ones) and recommends the best; ties go to fewer transfers.
+  An option that takes a hit must win by at least 8 predicted points (`transfers.hit_margin`, step 15). About 4 s per run.
   Free transfers are estimated from your history (wildcard/free hit weeks don't use any); override with `--free-transfers`.
 - **API (step 10):** `GET /predictions?gw=&position=&limit=&offset=` (paged, best first) and
   `GET /advice/{team_id}?free_transfers=` (best XI + captain for the next GW, transfer options and reasons).

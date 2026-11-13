@@ -41,4 +41,5 @@ transfers:
   max_transfers: 2   # search 0, 1 and 2 transfers
   max_free: 5        # unused free transfers roll over up to this many
   hit_cost: 4        # points per transfer beyond the free ones
+  hit_margin: 8      # step 15: a hit must beat no hit by this many predicted points (replays: +38, +44, +94 a season vs 0)
   max_per_club: 3

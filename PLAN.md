@@ -157,6 +157,14 @@ frontend/                step 11: Next.js page
     learns playing time from `minutes_last` / `starts_last3`. What's missing is news (injuries, rotation), not shape.
   - Three tries (steps 12, 13a, 14) all tie: the model is at the limit of the archive's information. Next gains need
     new information (the daily FPL snapshots now being saved hold injury news) or better decisions.
+- **Step 15 decision: hit margin = 8**
+  - A transfer option that costs a hit must beat the best no-hit option by `transfers.hit_margin` predicted points.
+    Reason: the optimiser picks the players whose predictions look best, and those are more often too high than too
+    low (the "optimiser's curse"), so a small predicted gain after a hit is often a real loss.
+  - Advisor replays, net points by margin 0 / 2 / 4 / 8: 2023-24 2009 / 1952 / 2067 / 2047, 2024-25 2029 / 2062 / 2008 / 2073.
+    Only 8 won both. Confirmed once on 2025-26 (model trained on 2022-25): margin 0 2057, margin 8 2151 (+94).
+  - With 8, hits drop from ~35 weeks a season to 3-10. Reported "net" points stay the real ones; the margin only
+    affects which option is recommended.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.

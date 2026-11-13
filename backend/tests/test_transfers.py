@@ -107,3 +107,13 @@ def test_hit_cost_is_applied() -> None:
 
 def test_ties_go_to_fewer_transfers() -> None:
     assert choose([{"n": 0, "points": 100.0}, {"n": 1, "points": 100.0}], free=1, hit_cost=4)["n"] == 0
+
+
+def test_hit_margin() -> None:
+    options = lambda: [{"n": 0, "points": 100.0}, {"n": 1, "points": 103.0}, {"n": 2, "points": 110.0}]  # noqa: E731
+    # 1 free: 2 transfers nets 106 (110 - 4), 3 more than the free option's 103.
+    assert choose(options(), free=1, hit_cost=4, hit_margin=2)["n"] == 2   # +3 beats a margin of 2
+    best = choose(options(), free=1, hit_cost=4, hit_margin=4)              # +3 doesn't beat 4
+    assert best["n"] == 1 and best["net"] == 103.0                         # reported net is the real one
+    # The margin never blocks free transfers.
+    assert choose(options(), free=2, hit_cost=4, hit_margin=100)["n"] == 2
