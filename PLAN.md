@@ -138,6 +138,15 @@ frontend/                step 11: Next.js page
   - Transfers are worth ~+390 a season, and the hits paid off (+87 vs no hits). But the model's decisions are no better
     than last-5's: improving rank correlation is what would turn into points.
   - Limits: one season, no chips, no injury news in the archive (auto-subs only), selling price = current price.
+- **Step 13a finding (reverted):**
+  - Tried tracking players by FPL's permanent `code` (from the archive's `players_raw.csv`), so rolling form carries
+    over the summer instead of resetting each season. Leak tests passed.
+  - Whole season, `lightgbm regression`: no gain (MAE 0.960 -> 0.965 and 0.992 -> 0.992; rank corr 0.175 -> 0.170 and
+    0.231 -> 0.226).
+  - The target was the early weeks, and they got WORSE: GW1-6 starter rank corr 0.253 -> 0.222 (2023-24) and
+    0.302 -> 0.256 (2024-25). GW7-38 is unchanged.
+  - Why: with no form, the model leans on pre-season price, which already prices in summer transfers and new roles.
+    Last May's form is stale. Possible follow-up: last-season totals as *separate* features, keeping in-season form reset.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.

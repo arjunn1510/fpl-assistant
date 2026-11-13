@@ -24,6 +24,7 @@ PLAN.md     The full plan and decisions
 | 10 | FastAPI | ✅ done |
 | 11 | Web page | ✅ done |
 | 12 | Team/opponent strength features | ❌ tried, no gain, reverted |
+| 13a | Form carried across seasons | ❌ tried, worse early season, reverted |
 | 13b | Advice backtest (replay a season) | ✅ done |
 
 ## Quick start
