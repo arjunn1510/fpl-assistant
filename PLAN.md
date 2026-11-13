@@ -147,6 +147,16 @@ frontend/                step 11: Next.js page
     0.302 -> 0.256 (2024-25). GW7-38 is unchanged.
   - Why: with no form, the model leans on pre-season price, which already prices in summer transfers and new roles.
     Last May's form is stale. Possible follow-up: last-season totals as *separate* features, keeping in-season form reset.
+- **Step 14 finding (reverted): minutes model**
+  - Tried 3 LightGBM models: a classifier for 0 / 1-59 / 60+ minutes, plus points-if-playing regressors per band,
+    combined as P(band) x points. New playing-time inputs: starts, sub appearances, early subs (last 5), fixtures
+    since last start, rest days.
+  - Tie with today's model. MAE / 60+ / rank corr, 2023-24: 0.960/2.318/0.175 today, 0.959/2.314/0.172 with the new
+    inputs only, 0.957/2.320/0.179 three models. 2024-25: 0.992/2.206/0.231, 0.991/2.200/0.232, 0.994/2.212/0.233.
+  - The classifier itself is good (log loss 0.49-0.51 vs 0.91-0.95 for average odds), but today's model already
+    learns playing time from `minutes_last` / `starts_last3`. What's missing is news (injuries, rotation), not shape.
+  - Three tries (steps 12, 13a, 14) all tie: the model is at the limit of the archive's information. Next gains need
+    new information (the daily FPL snapshots now being saved hold injury news) or better decisions.
 - **Rolling backtest:**
   - Train up to season N, validate on N+1, then repeat one season later.
   - A model counts as better only if it wins in every round.

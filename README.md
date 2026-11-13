@@ -26,6 +26,7 @@ PLAN.md     The full plan and decisions
 | 12 | Team/opponent strength features | ❌ tried, no gain, reverted |
 | 13a | Form carried across seasons | ❌ tried, worse early season, reverted |
 | 13b | Advice backtest (replay a season) | ✅ done |
+| 14 | Minutes model (3 LightGBM models) | ❌ tried, tie, reverted |
 
 ## Quick start
 Requires [uv](https://docs.astral.sh/uv/).
