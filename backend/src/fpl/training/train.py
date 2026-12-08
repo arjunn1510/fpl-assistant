@@ -22,10 +22,12 @@ from fpl.training.split import folds
 def make_ridge(features: list[str], alpha: float):
     """Linear model. Needs numbers only, with no gaps and similar scales, so we prepare the data first."""
     numeric = [f for f in features if f != "position"]
-    prep = ColumnTransformer([
-        ("num", make_pipeline(SimpleImputer(strategy="mean"), StandardScaler()), numeric),
-        ("pos", OneHotEncoder(handle_unknown="ignore"), ["position"]),
-    ])
+    prep = ColumnTransformer(
+        [
+            ("num", make_pipeline(SimpleImputer(strategy="mean"), StandardScaler()), numeric),
+            ("pos", OneHotEncoder(handle_unknown="ignore"), ["position"]),
+        ]
+    )
     return make_pipeline(prep, Ridge(alpha=alpha))
 
 
@@ -65,13 +67,19 @@ def main() -> None:
         print("train MAE: " + ", ".join(f"{n} {m:.3f}" for n, m in train_mae.items()))
 
         for name in preds:
-            log_rows.append({
-                "run_at": run_at, "model": name, "train_seasons": "+".join(sorted(train["season"].unique())),
-                "valid_season": valid_season, "train_mae": round(train_mae.get(name, float("nan")), 3),
-                "mae_overall": table.at["overall", name], "mae_60plus": table.at["60+", name],
-                "starter_rank_corr": table.at["starter rank corr", name],
-                "params": json.dumps(params[name], sort_keys=True),
-            })
+            log_rows.append(
+                {
+                    "run_at": run_at,
+                    "model": name,
+                    "train_seasons": "+".join(sorted(train["season"].unique())),
+                    "valid_season": valid_season,
+                    "train_mae": round(train_mae.get(name, float("nan")), 3),
+                    "mae_overall": table.at["overall", name],
+                    "mae_60plus": table.at["60+", name],
+                    "starter_rank_corr": table.at["starter rank corr", name],
+                    "params": json.dumps(params[name], sort_keys=True),
+                }
+            )
 
     log_run(pd.DataFrame(log_rows))
     print(f"\nlogged {len(log_rows)} rows to {RUNS}")

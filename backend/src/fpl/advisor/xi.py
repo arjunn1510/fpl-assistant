@@ -59,7 +59,7 @@ def main() -> None:
     try:
         result = best_xi(next_gw_squad(preds, load_team(team_id).squad))
     except (TeamNotFound, SeasonNotStarted, ValueError) as e:
-        raise SystemExit(f"error: {e}")
+        raise SystemExit(f"error: {e}") from None
 
     is_xi = result["role"] == "XI"
     order = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
@@ -67,11 +67,14 @@ def main() -> None:
     result["news"] = result["news"].fillna("")
     result["C"] = result["captain"].map({True: "C"}).fillna(result["vice_captain"].map({True: "V"})).fillna("")
     cols = ["role", "C", "name", "position", "pred_points", "availability", "exp_minutes", "n_fixtures", "news"]
-    print(f"Team {team_id}, gameweek {next_gw}. Formation "
-          + "-".join(str(n) for n in result[result["role"] == "XI"]["position"].value_counts()[["DEF", "MID", "FWD"]]))
+    print(
+        f"Team {team_id}, gameweek {next_gw}. Formation "
+        + "-".join(str(n) for n in result[result["role"] == "XI"]["position"].value_counts()[["DEF", "MID", "FWD"]])
+    )
     print(result[cols].to_string(index=False))
     xi = result[result["role"] == "XI"]
-    print(f"\npredicted XI points: {xi['pred_points'].sum() + xi.loc[xi['captain'], 'pred_points'].sum():.1f} (captain doubled)")
+    total = xi["pred_points"].sum() + xi.loc[xi["captain"], "pred_points"].sum()
+    print(f"\npredicted XI points: {total:.1f} (captain doubled)")
     doubts = xi[xi["availability"] < 1]
     if len(doubts):
         print("doubtful starters (bench 1 comes on automatically if they don't play): " + ", ".join(doubts["name"]))

@@ -25,7 +25,9 @@ def availability(players: pd.DataFrame) -> pd.Series:
     return chance.fillna((players["status"] == "a").astype(float))
 
 
-def live_rows(players: pd.DataFrame, summaries: dict[int, dict], fixtures: pd.DataFrame, gws: list[int]) -> pd.DataFrame:
+def live_rows(
+    players: pd.DataFrame, summaries: dict[int, dict], fixtures: pd.DataFrame, gws: list[int]
+) -> pd.DataFrame:
     """This season's played fixtures + one row per upcoming fixture in `gws`, in the same shape as the archive."""
     info = players.set_index("id")
     past = pd.DataFrame([row for s in summaries.values() for row in s["history"]])
@@ -35,11 +37,21 @@ def live_rows(players: pd.DataFrame, summaries: dict[int, dict], fixtures: pd.Da
     for col in ["expected_goals", "expected_assists"]:
         past[col] = past[col].astype(float)  # the API sends these as text, e.g. "0.35"
 
-    future = pd.DataFrame([
-        {"element": pid, "fixture": f["id"], "GW": f["event"], "was_home": f["is_home"],
-         "difficulty": f["difficulty"], "kickoff_time": f["kickoff_time"]}
-        for pid, s in summaries.items() for f in s["fixtures"] if f["event"] in gws
-    ])
+    future = pd.DataFrame(
+        [
+            {
+                "element": pid,
+                "fixture": f["id"],
+                "GW": f["event"],
+                "was_home": f["is_home"],
+                "difficulty": f["difficulty"],
+                "kickoff_time": f["kickoff_time"],
+            }
+            for pid, s in summaries.items()
+            for f in s["fixtures"]
+            if f["event"] in gws
+        ]
+    )
     future = future.assign(future=True, value=future["element"].map(info["now_cost"]))
 
     df = pd.concat([past, future], ignore_index=True)
@@ -67,13 +79,17 @@ def future_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
 def per_gameweek(future: pd.DataFrame, players: pd.DataFrame, gws: list[int], limited_games: int) -> pd.DataFrame:
     """One row per (player, gameweek). Double gameweek: points summed. Blank gameweek: 0 points, 0 fixtures."""
     grid = pd.MultiIndex.from_product([players["id"], gws], names=["element", "GW"])
-    by_gw = future.groupby(["element", "GW"]).agg(n_fixtures=("fixture", "size"), n_home=("was_home", "sum"), pred_points=("pred", "sum"))
+    by_gw = future.groupby(["element", "GW"]).agg(
+        n_fixtures=("fixture", "size"), n_home=("was_home", "sum"), pred_points=("pred", "sum")
+    )
     out = by_gw.reindex(grid, fill_value=0).reset_index()
 
     # Per-player facts, taken from the next fixture (frozen form) or 0 if the player has no fixture ahead.
     form = future.groupby("element")[["minutes_avg3", "games_before"]].first()
     p = players.set_index("id")
-    out = out.join(form, on="element").join(p[["web_name", "team", "now_cost", "status", "news", "availability"]], on="element")
+    out = out.join(form, on="element").join(
+        p[["web_name", "team", "now_cost", "status", "news", "availability"]], on="element"
+    )
     out["position"] = out["element"].map(p["element_type"]).map(POSITIONS)
     out["price"] = out.pop("now_cost") / 10
     out["pred_points"] = (out["pred_points"] * out["availability"]).round(2)

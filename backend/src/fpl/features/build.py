@@ -57,11 +57,14 @@ def build_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
         past = player[col].shift(1)
         for w in windows:
             df[f"{name}_avg{w}"] = past.groupby([df["season"], df["element"]]).transform(
-                lambda s: s.rolling(w, min_periods=1).mean()
+                lambda s, w=w: s.rolling(w, min_periods=1).mean()
             )
     df["minutes_last"] = player["minutes"].shift(1)
     df["starts_last3"] = (
-        player["starts"].shift(1).groupby([df["season"], df["element"]]).transform(lambda s: s.rolling(3, min_periods=1).sum())
+        player["starts"]
+        .shift(1)
+        .groupby([df["season"], df["element"]])
+        .transform(lambda s: s.rolling(3, min_periods=1).sum())
     )
     df["games_before"] = player.cumcount()
 
@@ -91,7 +94,11 @@ def main() -> None:
 
     top = df[df["season"] == "2025-26"].sort_values("points_avg5", ascending=False)
     print("\nExample: 2025-26 rows with the best 5-fixture form going into the game")
-    print(top[["name", "GW", "points_avg5", "xg_avg5", "minutes_avg3", "difficulty", TARGET]].head(8).to_string(index=False))
+    print(
+        top[["name", "GW", "points_avg5", "xg_avg5", "minutes_avg3", "difficulty", TARGET]]
+        .head(8)
+        .to_string(index=False)
+    )
 
 
 if __name__ == "__main__":

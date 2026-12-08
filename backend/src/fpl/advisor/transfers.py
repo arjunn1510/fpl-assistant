@@ -32,7 +32,9 @@ def estimate_free_transfers(history: list[dict], chips: list[dict], max_free: in
     return free
 
 
-def best_squad(players: pd.DataFrame, current: set[int], budget: int, n_transfers: int, max_per_club: int) -> dict | None:
+def best_squad(
+    players: pd.DataFrame, current: set[int], budget: int, n_transfers: int, max_per_club: int
+) -> dict | None:
     """Best squad reachable with exactly `n_transfers`, scored as predicted XI points (captain doubled) summed over
     the gameweeks. `players`: index = player id, columns position/team/cost (tenths of £m)/availability, plus
     one predicted-points column per gameweek (int column names). Returns None if no squad fits the rules.
@@ -106,11 +108,13 @@ def explain(out_ids: set[int], in_ids: set[int], players: pd.DataFrame, gws: lis
     for pos in SQUAD_SHAPE:
         outs = p.loc[[i for i in out_ids if p.at[i, "position"] == pos]].sort_values("total")
         ins = p.loc[[i for i in in_ids if p.at[i, "position"] == pos]].sort_values("total")
-        for (_, a), (_, b) in zip(outs.iterrows(), ins.iterrows()):
-            reasons = [f"{b['total'] - a['total']:+.1f} pts over GW {gws[0]}-{gws[-1]} ({b['total']:.1f} vs {a['total']:.1f})",
-                       f"{int(b['n_home'])} home game{'s' * (b['n_home'] != 1)}",
-                       f"{b['availability']:.0%} chance of playing",
-                       f"{'costs' if b['cost'] >= a['cost'] else 'saves'} £{abs(b['cost'] - a['cost']) / 10:.1f}m"]
+        for (_, a), (_, b) in zip(outs.iterrows(), ins.iterrows(), strict=False):
+            reasons = [
+                f"{b['total'] - a['total']:+.1f} pts over GW {gws[0]}-{gws[-1]} ({b['total']:.1f} vs {a['total']:.1f})",
+                f"{int(b['n_home'])} home game{'s' * (b['n_home'] != 1)}",
+                f"{b['availability']:.0%} chance of playing",
+                f"{'costs' if b['cost'] >= a['cost'] else 'saves'} £{abs(b['cost'] - a['cost']) / 10:.1f}m",
+            ]
             if a["availability"] < 1:
                 reasons.append(f"{a['name']} is doubtful ({a['availability']:.0%}): {a['news']}")
             lines.append(f"{a['name']} -> {b['name']} ({pos}): " + "; ".join(reasons))
@@ -122,9 +126,15 @@ def wide(preds: pd.DataFrame) -> tuple[pd.DataFrame, list[int]]:
     gws = sorted(preds["GW"].unique().tolist())
     points = preds.pivot(index="element", columns="GW", values="pred_points")
     points.columns = [int(c) for c in points.columns]
-    info = preds.groupby("element").agg(name=("name", "first"), position=("position", "first"), team=("team", "first"),
-                                        price=("price", "first"), availability=("availability", "first"),
-                                        news=("news", "first"), n_home=("n_home", "sum"))
+    info = preds.groupby("element").agg(
+        name=("name", "first"),
+        position=("position", "first"),
+        team=("team", "first"),
+        price=("price", "first"),
+        availability=("availability", "first"),
+        news=("news", "first"),
+        n_home=("n_home", "sum"),
+    )
     info["cost"] = (info.pop("price") * 10).round().astype(int)
     info["news"] = info["news"].fillna("")
     return info.join(points), gws
@@ -146,14 +156,16 @@ def main() -> None:
     try:
         team = load_team(args.team)
     except (TeamNotFound, SeasonNotStarted) as e:
-        raise SystemExit(f"error: {e}")
+        raise SystemExit(f"error: {e}") from None
     free = args.free_transfers
     if free is None:
         free = estimate_free_transfers(team.history["current"], team.history["chips"], settings["max_free"])
     players, gws = wide(pd.read_csv(PREDICTIONS))
 
-    print(f"Team {args.team}: bank £{team.bank / 10:.1f}m, {free} free transfer(s) (estimated unless overridden), "
-          f"looking at GW {gws[0]}-{gws[-1]}\n")
+    print(
+        f"Team {args.team}: bank £{team.bank / 10:.1f}m, {free} free transfer(s) (estimated unless overridden), "
+        f"looking at GW {gws[0]}-{gws[-1]}\n"
+    )
     options, best = recommend(players, team.squad, team.bank, free, settings)
     base = options[0]["points"]
     print("transfers | predicted XI points | hit | net  | vs no transfer")

@@ -11,7 +11,7 @@ DF = pd.DataFrame({"season": ["2022-23", "2023-24", "2024-25"], "x": [1, 2, 3]})
 
 def test_folds_train_only_on_older_seasons() -> None:
     split = {"folds": [{"train": ["2022-23", "2023-24"], "valid": "2024-25"}]}
-    (season, train, valid), = folds(DF, split)
+    ((season, train, valid),) = folds(DF, split)
     assert season == "2024-25"
     assert set(train["season"]) == {"2022-23", "2023-24"}
     assert set(valid["season"]) == {"2024-25"}
@@ -26,13 +26,18 @@ def test_folds_reject_training_on_the_future() -> None:
 def test_models_train_on_gaps_and_positions() -> None:
     """Real data has missing history (NaN) and a text-like position column; both models must cope."""
     n = 60
-    X = pd.DataFrame({
-        "points_avg3": [float("nan"), *range(n - 1)],
-        "price": [5.0] * n,
-        "position": pd.Categorical(["GK", "DEF", "MID", "FWD"] * (n // 4)),
-    })
+    X = pd.DataFrame(
+        {
+            "points_avg3": [float("nan"), *range(n - 1)],
+            "price": [5.0] * n,
+            "position": pd.Categorical(["GK", "DEF", "MID", "FWD"] * (n // 4)),
+        }
+    )
     y = pd.Series(range(n), dtype=float)
-    for model in [make_ridge(list(X.columns), alpha=1.0), make_lgbm({"n_estimators": 5, "min_child_samples": 5}, seed=0)]:
+    for model in [
+        make_ridge(list(X.columns), alpha=1.0),
+        make_lgbm({"n_estimators": 5, "min_child_samples": 5}, seed=0),
+    ]:
         model.fit(X, y)
         assert len(model.predict(X)) == n
 
@@ -47,11 +52,14 @@ def test_mae_breakdown() -> None:
 
 
 def test_starter_rank_corr_only_counts_starters_per_gameweek() -> None:
-    rows = pd.DataFrame({
-        "season": ["2024-25"] * 6, "GW": [1, 1, 1, 2, 2, 2],
-        "minutes": [90, 90, 0, 90, 90, 90],
-        "total_points": [2, 8, 15, 1, 5, 9],
-    })
+    rows = pd.DataFrame(
+        {
+            "season": ["2024-25"] * 6,
+            "GW": [1, 1, 1, 2, 2, 2],
+            "minutes": [90, 90, 0, 90, 90, 90],
+            "total_points": [2, 8, 15, 1, 5, 9],
+        }
+    )
     # GW1: starters in perfect order (the 0-minute row is ignored). GW2: exactly backwards.
     pred = pd.Series([1.0, 3.0, 0.0, 9.0, 5.0, 1.0])
     assert starter_rank_corr(rows, pred, "total_points") == 0.0  # mean of +1 and -1

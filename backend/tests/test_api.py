@@ -15,12 +15,42 @@ def client(tmp_path, monkeypatch) -> TestClient:
     rows = []
     for gw in [10, 11]:
         for i, pos in enumerate(SHAPE, start=1):
-            rows.append({"element": i, "name": f"P{i}", "team": i, "position": pos, "price": 5.0, "GW": gw,
-                         "n_fixtures": 1, "n_home": 1, "pred_points": float(i % 5), "availability": 1.0,
-                         "exp_minutes": 90.0, "limited_data": False, "news": None, "status": "a"})
-        rows.append({"element": 99, "name": "Star", "team": 20, "position": "MID", "price": 5.0, "GW": gw,
-                     "n_fixtures": 1, "n_home": 1, "pred_points": 9.0, "availability": 1.0,
-                     "exp_minutes": 90.0, "limited_data": False, "news": None, "status": "a"})
+            rows.append(
+                {
+                    "element": i,
+                    "name": f"P{i}",
+                    "team": i,
+                    "position": pos,
+                    "price": 5.0,
+                    "GW": gw,
+                    "n_fixtures": 1,
+                    "n_home": 1,
+                    "pred_points": float(i % 5),
+                    "availability": 1.0,
+                    "exp_minutes": 90.0,
+                    "limited_data": False,
+                    "news": None,
+                    "status": "a",
+                }
+            )
+        rows.append(
+            {
+                "element": 99,
+                "name": "Star",
+                "team": 20,
+                "position": "MID",
+                "price": 5.0,
+                "GW": gw,
+                "n_fixtures": 1,
+                "n_home": 1,
+                "pred_points": 9.0,
+                "availability": 1.0,
+                "exp_minutes": 90.0,
+                "limited_data": False,
+                "news": None,
+                "status": "a",
+            }
+        )
     path = tmp_path / "predictions.csv"
     pd.DataFrame(rows).to_csv(path, index=False)
     monkeypatch.setattr(api, "PREDICTIONS", path)
@@ -68,8 +98,13 @@ def test_advice(client: TestClient) -> None:
     assert sum(p["captain"] for p in xi) == 1 and sum(p["vice_captain"] for p in xi) == 1
     assert body["recommended_transfers"] == 1  # buy "Star" with the free transfer
     assert len(body["reasons"]) == 1 and "-> Star (MID)" in body["reasons"][0]
-    assert body["options"][0] == {"transfers": 0, "points": body["options"][0]["points"], "hit": 0,
-                                  "net": body["options"][0]["points"], "gain": 0.0}
+    assert body["options"][0] == {
+        "transfers": 0,
+        "points": body["options"][0]["points"],
+        "hit": 0,
+        "net": body["options"][0]["points"],
+        "gain": 0.0,
+    }
 
 
 def test_advice_free_transfer_override(client: TestClient) -> None:
@@ -78,8 +113,9 @@ def test_advice_free_transfer_override(client: TestClient) -> None:
     assert body["options"][1]["hit"] == 4
 
 
-@pytest.mark.parametrize("url", ["/advice/0", "/advice/-1", "/advice/abc", "/advice/999999999999",
-                                 "/advice/123?free_transfers=6"])
+@pytest.mark.parametrize(
+    "url", ["/advice/0", "/advice/-1", "/advice/abc", "/advice/999999999999", "/advice/123?free_transfers=6"]
+)
 def test_advice_rejects_bad_input(client: TestClient, url: str) -> None:
     assert client.get(url).status_code == 422
 

@@ -25,9 +25,13 @@ def main() -> None:
     df = build_features(load_history(config["history_seasons"]), config["rolling_windows"])
 
     for valid_season, train, valid in folds(df, config["split"]):
-        print(f"\n=== train {sorted(train['season'].unique())} -> validate {valid_season} "
-              f"({len(train)} / {len(valid)} rows) ===")
-        table = pd.DataFrame({name: mae_breakdown(valid, pred, TARGET) for name, pred in baselines(train, valid).items()})
+        print(
+            f"\n=== train {sorted(train['season'].unique())} -> validate {valid_season} "
+            f"({len(train)} / {len(valid)} rows) ==="
+        )
+        table = pd.DataFrame(
+            {name: mae_breakdown(valid, pred, TARGET) for name, pred in baselines(train, valid).items()}
+        )
         print(table.to_string())
 
 

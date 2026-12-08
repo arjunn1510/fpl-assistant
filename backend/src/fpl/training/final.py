@@ -45,12 +45,23 @@ def main() -> None:
         ratio = preds["lightgbm"][rows].sum() / test.loc[rows, TARGET].sum()
         print(f"calibration, {label}: predicted total / actual total = {ratio:.2f}")
 
-    log_run(pd.DataFrame([{
-        "run_at": datetime.now().isoformat(timespec="seconds"), "model": f"FINAL TEST lightgbm {config['lgbm']['objective']}",
-        "train_seasons": "+".join(sorted(train["season"].unique())), "valid_season": test_season,
-        "train_mae": float("nan"), "mae_overall": table.at["overall", "lightgbm"], "mae_60plus": table.at["60+", "lightgbm"],
-        "starter_rank_corr": table.at["starter rank corr", "lightgbm"], "params": "",
-    }]))
+    log_run(
+        pd.DataFrame(
+            [
+                {
+                    "run_at": datetime.now().isoformat(timespec="seconds"),
+                    "model": f"FINAL TEST lightgbm {config['lgbm']['objective']}",
+                    "train_seasons": "+".join(sorted(train["season"].unique())),
+                    "valid_season": test_season,
+                    "train_mae": float("nan"),
+                    "mae_overall": table.at["overall", "lightgbm"],
+                    "mae_60plus": table.at["60+", "lightgbm"],
+                    "starter_rank_corr": table.at["starter rank corr", "lightgbm"],
+                    "params": "",
+                }
+            ]
+        )
+    )
 
     final = make_lgbm(config["lgbm"], config["seed"]).fit(df[features], df[TARGET])
     MODEL.parent.mkdir(parents=True, exist_ok=True)

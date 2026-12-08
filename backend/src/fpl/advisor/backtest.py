@@ -38,15 +38,23 @@ def window_rows(df: pd.DataFrame, gw: int, windows: list[int]) -> pd.DataFrame:
     return rows
 
 
-def players_table(rows: pd.DataFrame, pred: pd.Series, squad: set[int], last_info: pd.DataFrame) -> tuple[pd.DataFrame, list[int]]:
+def players_table(
+    rows: pd.DataFrame, pred: pd.Series, squad: set[int], last_info: pd.DataFrame
+) -> tuple[pd.DataFrame, list[int]]:
     """Shape predictions like predictions.csv and reuse `wide` from the live advisor.
 
     Squad players with no fixture left in the window (sold abroad, released) stay in the table with 0 points
     and 0 availability, so the solver can sell them.
     """
-    long = rows.assign(pred_points=pred, n_home=rows["was_home"]).groupby(["element", "GW"]).agg(
-        pred_points=("pred_points", "sum"), n_home=("n_home", "sum"),
-    ).reset_index()
+    long = (
+        rows.assign(pred_points=pred, n_home=rows["was_home"])
+        .groupby(["element", "GW"])
+        .agg(
+            pred_points=("pred_points", "sum"),
+            n_home=("n_home", "sum"),
+        )
+        .reset_index()
+    )
     info = rows.groupby("element")[["name", "position", "team", "price"]].first()
     gone = [i for i in squad if i not in info.index]
     info = pd.concat([info.assign(availability=1.0), last_info.loc[gone].assign(availability=0.0)])
@@ -85,8 +93,16 @@ def gw_points(lineup: pd.DataFrame, actual: pd.DataFrame) -> int:
     return int(sum(pts[p] for p in xi) + (pts[doubled] if doubled is not None else 0))
 
 
-def simulate(df: pd.DataFrame, predict: Callable[[pd.DataFrame], np.ndarray], start: set[int], start_bank: int,
-             windows: list[int], settings: dict, transfers: bool, label: str) -> pd.DataFrame:
+def simulate(
+    df: pd.DataFrame,
+    predict: Callable[[pd.DataFrame], np.ndarray],
+    start: set[int],
+    start_bank: int,
+    windows: list[int],
+    settings: dict,
+    transfers: bool,
+    label: str,
+) -> pd.DataFrame:
     """Play one manager through the season. Returns one row per gameweek."""
     actual = df.groupby(["element", "GW"])[[TARGET, "minutes"]].sum()
     squad, bank, free, log = set(start), start_bank, 1, []
@@ -103,7 +119,9 @@ def simulate(df: pd.DataFrame, predict: Callable[[pd.DataFrame], np.ndarray], st
             bank = budget - int(players.loc[list(squad), "cost"].sum())
             free = min(settings["max_free"], max(0, free - n) + 1)
 
-        this_gw = players.loc[list(squad)].rename(columns={gws[0]: "pred_points"})[["position", "pred_points", "availability"]]
+        this_gw = players.loc[list(squad)].rename(columns={gws[0]: "pred_points"})[
+            ["position", "pred_points", "availability"]
+        ]
         lineup = best_xi(this_gw)
         score = gw_points(lineup, actual.xs(gw, level="GW"))
         log.append({"manager": label, "GW": gw, "points": score, "transfers": n, "hit": hit, "net": score - hit})
@@ -117,7 +135,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Replay a past season following the advice.")
     parser.add_argument("--season", default=list(folds)[-1], choices=list(folds), help="a validation season")
     season = parser.parse_args().season
-    windows, settings, features = config["rolling_windows"], config["transfers"], feature_columns(config["rolling_windows"])
+    windows, settings, features = (
+        config["rolling_windows"],
+        config["transfers"],
+        feature_columns(config["rolling_windows"]),
+    )
 
     df = build_features(load_history([*folds[season], season]), windows)
     train, play = df[df["season"] != season], df[df["season"] == season]
@@ -147,8 +169,9 @@ def main() -> None:
     out = BACKEND / "artifacts" / f"backtest_{season}.csv"
     log.to_csv(out, index=False)
 
-    summary = log.groupby("manager", sort=False).agg(points=("points", "sum"), hits=("hit", "sum"), net=("net", "sum"),
-                                                     transfers=("transfers", "sum"))
+    summary = log.groupby("manager", sort=False).agg(
+        points=("points", "sum"), hits=("hit", "sum"), net=("net", "sum"), transfers=("transfers", "sum")
+    )
     print(f"\n=== {season} replay (real points, auto-subs, hits deducted) ===")
     print(summary.to_string())
     print(f"\nsaved per-gameweek log to {out}")

@@ -40,8 +40,8 @@ class TransferOption(BaseModel):
     transfers: int
     points: float  # predicted XI points over the gameweeks (captain doubled)
     hit: int
-    net: float     # points - hit
-    gain: float    # net vs making no transfer
+    net: float  # points - hit
+    gain: float  # net vs making no transfer
 
 
 class Advice(BaseModel):

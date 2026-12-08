@@ -20,8 +20,21 @@ HEADERS = {"User-Agent": "fpl-learning-project"}  # the FPL API sometimes reject
 # training on silently missing data.
 REQUIRED = {
     "merged_gw.csv": {
-        "GW", "element", "name", "position", "team", "opponent_team", "was_home", "kickoff_time",
-        "fixture", "minutes", "starts", "total_points", "value", "expected_goals", "expected_assists",
+        "GW",
+        "element",
+        "name",
+        "position",
+        "team",
+        "opponent_team",
+        "was_home",
+        "kickoff_time",
+        "fixture",
+        "minutes",
+        "starts",
+        "total_points",
+        "value",
+        "expected_goals",
+        "expected_assists",
     },
     "fixtures.csv": {"id", "event", "team_h", "team_a", "team_h_difficulty", "team_a_difficulty"},
 }

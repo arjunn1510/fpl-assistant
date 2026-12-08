@@ -6,8 +6,14 @@ from fpl.advisor.xi import best_xi
 
 def squad(points: dict[str, list[float]], unavailable: tuple[str, ...] = ()) -> pd.DataFrame:
     rows = [
-        {"name": f"{pos}{i}", "position": pos, "pred_points": p, "availability": 0.0 if f"{pos}{i}" in unavailable else 1.0}
-        for pos, ps in points.items() for i, p in enumerate(ps)
+        {
+            "name": f"{pos}{i}",
+            "position": pos,
+            "pred_points": p,
+            "availability": 0.0 if f"{pos}{i}" in unavailable else 1.0,
+        }
+        for pos, ps in points.items()
+        for i, p in enumerate(ps)
     ]
     return pd.DataFrame(rows)
 
