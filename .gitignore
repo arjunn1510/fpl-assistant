@@ -19,3 +19,13 @@ node_modules/
 # Secrets
 .env
 .env.*
+
+# Model files and build output
+*.pkl
+*.joblib
+*.pt
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# Rewritten by `next dev`
+frontend/AGENTS.md
