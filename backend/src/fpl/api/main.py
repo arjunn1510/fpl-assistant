@@ -1,9 +1,4 @@
-"""Step 10: the HTTP API the web page talks to.
-
-Run from backend/ (you start it yourself):  uv run uvicorn fpl.api.main:app --port 8000
-Docs: http://127.0.0.1:8000/docs
-Needs artifacts/predictions.csv (refresh with `uv run python -m fpl.inference.predict`).
-"""
+"""HTTP API serving predictions and advice to the web page. Reads artifacts/predictions.csv."""
 
 import logging
 import os
@@ -30,14 +25,13 @@ MAX_TEAM_ID = 100_000_000  # FPL ids are ~12 million today; anything far above i
 app = FastAPI(title="FPL Assistant", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    # Explicit origins only. Default: the Next.js dev server.
     allow_origins=os.environ.get("FPL_CORS_ORIGINS", "http://localhost:3000").split(","),
     allow_methods=["GET"],
     allow_headers=[],
 )
 
 # /advice runs an optimiser for a few seconds and calls the FPL API, so cap how many run at once.
-# shortcut: per-process limit, fine for one local server; upgrade to a Redis rate limiter per client when deployed.
+# Limitation: per-process limit; a deployed version would need a shared (e.g. Redis) rate limiter.
 ADVICE_SLOTS = threading.BoundedSemaphore(2)
 
 
@@ -113,7 +107,7 @@ def advice(
     except HTTPException:
         raise
     except Exception:
-        log.exception("advice failed for team %s", team_id)  # details to the log, generic message to the user
+        log.exception("advice failed for team %s", team_id)
         raise HTTPException(500, "Something went wrong. Try again later.")
     finally:
         ADVICE_SLOTS.release()

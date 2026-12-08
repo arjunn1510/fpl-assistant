@@ -1,4 +1,4 @@
-"""Step 6: the run log. Every training run appends one row per (model, fold) to artifacts/runs.csv."""
+"""Append one row per (model, fold) to artifacts/runs.csv."""
 
 from pathlib import Path
 
@@ -12,7 +12,7 @@ RUNS = BACKEND / "artifacts" / "runs.csv"
 def log_run(rows: pd.DataFrame, path: Path = RUNS) -> None:
     """Append rows; write the header only when the file is new.
 
-    shortcut: assumes the columns never change. If they do, rename/delete the old runs.csv first.
+    Assumes the columns never change; move the old runs.csv aside if they do.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     rows.to_csv(path, mode="a", header=not path.exists(), index=False)

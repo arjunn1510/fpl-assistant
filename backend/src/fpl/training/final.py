@@ -1,7 +1,4 @@
-"""Step 7a: the final test (once), then train the keeper model on every complete season and save it.
-
-Run from backend/:  uv run python -m fpl.training.final
-"""
+"""Score the untouched test season once, then train the final model on every complete season and save it."""
 
 from datetime import datetime
 
@@ -30,7 +27,6 @@ def main() -> None:
     test_season = config["split"]["test"]
     df = build_features(load_history(seasons), config["rolling_windows"])
 
-    # 1. Final test: the recipe is chosen, so now (and only now) we look at the untouched season.
     train, test = df[df["season"] < test_season], df[df["season"] == test_season]
     model = make_lgbm(config["lgbm"], config["seed"]).fit(train[features], train[TARGET])
     preds = {
@@ -42,7 +38,7 @@ def main() -> None:
     print(f"=== FINAL TEST: train {sorted(train['season'].unique())} -> test {test_season} ===")
     print(table.to_string())
 
-    # Calibration: the advisor ADDS predictions up, so their total should match reality.
+    # Calibration: the advisor adds predictions up, so their total should match reality.
     # An L1 model predicts the typical (median) score, which can undershoot the average.
     starters = test["minutes"] >= 60
     for label, rows in [("all players", test.index), ("60+ min players", test.index[starters])]:
@@ -56,7 +52,6 @@ def main() -> None:
         "starter_rank_corr": table.at["starter rank corr", "lightgbm"], "params": "",
     }]))
 
-    # 2. The keeper: same recipe, trained on every complete season, saved for predictions.
     final = make_lgbm(config["lgbm"], config["seed"]).fit(df[features], df[TARGET])
     MODEL.parent.mkdir(parents=True, exist_ok=True)
     final.booster_.save_model(MODEL)

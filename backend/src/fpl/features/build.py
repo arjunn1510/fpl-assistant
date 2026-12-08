@@ -1,7 +1,4 @@
-"""Turn raw fixture rows into model inputs, using ONLY information from earlier gameweeks.
-
-Run from backend/:  uv run python -m fpl.features.build
-"""
+"""Turn raw fixture rows into model inputs, using only information from earlier gameweeks."""
 
 import pandas as pd
 import yaml
@@ -10,7 +7,6 @@ from fpl.data.fetch import CONFIG, RAW, read_season
 
 TARGET = "total_points"
 
-# Raw stats we average over recent fixtures, and the short names used in feature columns.
 ROLLING = {"total_points": "points", "minutes": "minutes", "expected_goals": "xg", "expected_assists": "xa"}
 
 # Known before kickoff for this exact fixture, so no shifting needed.
@@ -49,8 +45,8 @@ def load_history(seasons: list[str]) -> pd.DataFrame:
 def build_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
     """Add feature columns. Each row only sees gameweeks strictly before its own.
 
-    shortcut: form resets every season (players are tracked by the per-season `element` id),
-    so early-season rows have short or empty history; upgrade by joining a stable cross-season id.
+    Form resets every season (players are tracked by the per-season `element` id), so early-season
+    rows have short or empty history.
     """
     # Rolling windows depend on row order, so sort here rather than trusting the caller.
     df = df.sort_values(["season", "element", "kickoff_time"]).reset_index(drop=True)
@@ -67,9 +63,9 @@ def build_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
     df["starts_last3"] = (
         player["starts"].shift(1).groupby([df["season"], df["element"]]).transform(lambda s: s.rolling(3, min_periods=1).sum())
     )
-    df["games_before"] = player.cumcount()  # how much history the row has; feeds the "limited data" flag later
+    df["games_before"] = player.cumcount()
 
-    # Double gameweek: you pick your team before BOTH fixtures, so the second fixture must not see
+    # Double gameweek: you pick your team before both fixtures, so the second fixture must not see
     # the first one's result. Give every fixture in a gameweek the features of its first fixture.
     # (Not pandas' "first": it skips missing values and would copy the second fixture's features.)
     history = history_columns(windows)

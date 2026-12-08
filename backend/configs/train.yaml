@@ -5,7 +5,7 @@ seed: 42
 # so older seasons are left out. 2026-27 is the live, incomplete season.
 history_seasons: [2022-23, 2023-24, 2024-25, 2025-26, 2026-27]
 
-# Time-based split (checked in step 1: 2022-23 to 2025-26 are complete, GW 1-38).
+# Time-based split (2022-23 to 2025-26 are complete, GW 1-38).
 # Rolling backtest: each fold trains on older seasons and validates on the next one.
 split:
   folds:
@@ -20,26 +20,26 @@ ridge:
   alpha: 1.0   # how strongly coefficients are pulled toward 0 (bigger = simpler model)
 
 lgbm:
-  objective: regression   # chosen in step 7: predicts the MEAN, so totals match reality (L1 totals were ~55%)
+  objective: regression   # predicts the mean, so summed predictions match reality (L1 totals were ~55%)
   n_estimators: 500
   learning_rate: 0.05
   num_leaves: 31
   min_child_samples: 50
 
-# Step 6: train one LightGBM per objective and compare them.
+# Train one LightGBM per objective and compare them.
 #   regression_l1 = minimise absolute error -> predicts the MEDIAN (typical score)
 #   regression    = minimise squared error  -> predicts the MEAN (average score, what the advisor adds up)
 compare_lgbm_objectives: [regression_l1, regression]
 
-# Step 7: predictions from live data.
+# Predictions from live data.
 predict:
   horizon: 3              # gameweeks ahead (next GW + 2)
   limited_data_games: 3   # fewer games than this this season -> "limited data" flag
 
-# Step 9: transfer advisor (FPL rules).
+# Transfer advisor (FPL rules).
 transfers:
   max_transfers: 2   # search 0, 1 and 2 transfers
   max_free: 5        # unused free transfers roll over up to this many
   hit_cost: 4        # points per transfer beyond the free ones
-  hit_margin: 8      # step 15: a hit must beat no hit by this many predicted points (replays: +38, +44, +94 a season vs 0)
+  hit_margin: 8      # a hit must beat no hit by this many predicted points (replays: +38, +44, +94 a season vs 0)
   max_per_club: 3

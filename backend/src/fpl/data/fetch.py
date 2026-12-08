@@ -1,7 +1,4 @@
-"""Download raw data once, cache it under backend/data/raw/, and check it has the columns we need.
-
-Run from backend/:  uv run python -m fpl.data.fetch
-"""
+"""Download raw data, cache it under backend/data/raw/, and check it has the columns we need."""
 
 from datetime import date
 from pathlib import Path
@@ -16,10 +13,10 @@ CONFIG = BACKEND / "configs" / "train.yaml"
 
 VAASTAV = "https://raw.githubusercontent.com/vaastav/Fantasy-Premier-League/master/data/{season}/{file}"
 FPL_API = "https://fantasy.premierleague.com/api/{endpoint}/"
-TIMEOUT = (10, 60)  # seconds: (connect, read)
+TIMEOUT = (10, 60)  # connect, read (seconds)
 HEADERS = {"User-Agent": "fpl-learning-project"}  # the FPL API sometimes rejects requests with no User-Agent
 
-# Columns later steps rely on. If the archive renames one, we fail here, loudly, instead of
+# Columns the pipeline relies on. If the archive renames one, we fail here, loudly, instead of
 # training on silently missing data.
 REQUIRED = {
     "merged_gw.csv": {

@@ -1,7 +1,4 @@
-"""Steps 5-6: train Ridge and LightGBM on each backtest fold, compare them with the best baseline, log every run.
-
-Run from backend/:  uv run python -m fpl.training.train
-"""
+"""Train Ridge and LightGBM on each backtest fold, compare with the baseline, and log every run."""
 
 import json
 from datetime import datetime
@@ -26,9 +23,7 @@ def make_ridge(features: list[str], alpha: float):
     """Linear model. Needs numbers only, with no gaps and similar scales, so we prepare the data first."""
     numeric = [f for f in features if f != "position"]
     prep = ColumnTransformer([
-        # Missing history -> the training average; then rescale so every feature has a similar range.
         ("num", make_pipeline(SimpleImputer(strategy="mean"), StandardScaler()), numeric),
-        # "MID" -> [0, 0, 1, 0]: one yes/no column per position.
         ("pos", OneHotEncoder(handle_unknown="ignore"), ["position"]),
     ])
     return make_pipeline(prep, Ridge(alpha=alpha))
@@ -67,7 +62,6 @@ def main() -> None:
         print(f"\n=== train {sorted(train['season'].unique())} -> validate {valid_season} ===")
         print("(rows = MAE, lower is better; last row = rank correlation for 60+ min players, higher is better)")
         print(table.to_string())
-        # A big gap between training and validation error means the model memorised instead of learned.
         print("train MAE: " + ", ".join(f"{n} {m:.3f}" for n, m in train_mae.items()))
 
         for name in preds:
@@ -82,7 +76,6 @@ def main() -> None:
     log_run(pd.DataFrame(log_rows))
     print(f"\nlogged {len(log_rows)} rows to {RUNS}")
 
-    # Which features the chosen LightGBM leaned on most (last fold). "gain" = how much each one reduced the error.
     booster = models[chosen].booster_
     importance = pd.Series(booster.feature_importance("gain"), index=booster.feature_name())
     print(f"\n{chosen} feature importance (share of total gain):")

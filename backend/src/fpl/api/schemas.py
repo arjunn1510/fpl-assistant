@@ -1,4 +1,4 @@
-"""Response shapes. FastAPI validates every response against these and documents them at /docs."""
+"""API response models."""
 
 from typing import Literal
 
@@ -50,7 +50,7 @@ class Advice(BaseModel):
     bank: float
     free_transfers: int
     free_transfers_estimated: bool
-    squad: list[SquadPlayer]  # current squad, best XI + bench for the next gameweek
+    squad: list[SquadPlayer]
     options: list[TransferOption]
     recommended_transfers: int
-    reasons: list[str]        # one plain-English line per recommended transfer
+    reasons: list[str]

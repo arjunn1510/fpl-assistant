@@ -1,10 +1,7 @@
-"""Step 9: should you make a transfer? Best 0, 1 or 2 transfers over the next 3 gameweeks, with reasons.
+"""Best 0, 1 or 2 transfers over the next gameweeks, as an integer program (pulp + HiGHS).
 
-Run from backend/:  uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]
-(needs artifacts/predictions.csv from `uv run python -m fpl.inference.predict`)
-
-How: integer programming (pulp). Every player gets yes/no variables ("in my squad?", "starting in GW n?",
-"captain in GW n?"); the solver finds the choice with the most predicted points that obeys every FPL rule.
+Binary variables per player: in squad, starting in GW n, captain in GW n. The objective is predicted XI
+points with the captain doubled, subject to FPL's squad, formation, budget and club rules.
 """
 
 import argparse
@@ -24,14 +21,14 @@ def estimate_free_transfers(history: list[dict], chips: list[dict], max_free: in
 
     Rules: 1 free transfer per gameweek, unused ones roll over up to `max_free`. Transfers before a team's first
     gameweek are unlimited, and wildcard / free hit weeks don't use any. Extra transfers cost a hit and leave 0.
-    shortcut: ignores one-off FPL gifts (e.g. extra transfers for AFCON); that's what --free-transfers is for.
+    Ignores one-off FPL gifts (e.g. extra transfers for AFCON); override with --free-transfers.
     """
     chip_gws = {c["event"] for c in chips if c["name"] in ("wildcard", "freehit")}
     free = 0
-    for i, gw in enumerate(history):  # one row per gameweek played, oldest first
+    for i, gw in enumerate(history):
         if i > 0 and gw["event"] not in chip_gws:
             free = max(0, free - gw["event_transfers"])
-        free = min(max_free, free + 1)  # the next gameweek's new free transfer
+        free = min(max_free, free + 1)
     return free
 
 
@@ -45,10 +42,9 @@ def best_squad(players: pd.DataFrame, current: set[int], budget: int, n_transfer
     p = players
     prob = pulp.LpProblem("fpl_transfers", pulp.LpMaximize)
     squad = prob.add_variable_dict("squad", ids, cat="Binary")
-    start = prob.add_variable_dict("start", (ids, gws), cat="Binary")  # keys: (player, gameweek)
+    start = prob.add_variable_dict("start", (ids, gws), cat="Binary")
     capt = prob.add_variable_dict("capt", (ids, gws), cat="Binary")
 
-    # Points: starters score once, the captain scores again (doubled).
     prob += pulp.lpSum(p.at[i, g] * (start[i, g] + capt[i, g]) for i in ids for g in gws)
 
     for pos, n in SQUAD_SHAPE.items():
@@ -72,9 +68,9 @@ def best_squad(players: pd.DataFrame, current: set[int], budget: int, n_transfer
             prob += capt[i, g] <= start[i, g]
 
     stats = prob.solve(pulp.HiGHS(msg=False, timeLimit=120))
-    if stats.status_str != "Optimal":  # infeasible (e.g. budget), or the time limit hit before a proven best
+    if stats.status_str != "Optimal":
         return None
-    chosen = {i for i in ids if squad[i].value() > 0.5}  # binaries come back as floats like 0.9999999
+    chosen = {i for i in ids if squad[i].value() > 0.5}  # solver returns binaries as floats like 0.9999999
     return {"points": stats.objective, "squad": chosen, "out": current - chosen, "in": chosen - current}
 
 
@@ -93,12 +89,12 @@ def choose(options: list[dict], free: int, hit_cost: int, hit_margin: float = 0)
 
 def recommend(players: pd.DataFrame, squad: set[int], bank: int, free: int, settings: dict) -> tuple[list[dict], dict]:
     """Solve for exactly 0..max_transfers transfers, charge hits, and pick the best. Impossible counts are left out."""
-    # shortcut: selling price = current price (the real one needs your login); upgrade with an authenticated API call.
+    # Limitation: selling price is taken as the current price; the real one needs an authenticated API call.
     budget = int(players.loc[list(squad), "cost"].sum()) + bank
     options = []
     for n in range(settings["max_transfers"] + 1):
         result = best_squad(players, squad, budget, n, settings["max_per_club"])
-        if result is not None:  # 0 transfers always fits: the current squad already obeys the rules
+        if result is not None:
             options.append(result | {"n": n})
     return options, choose(options, free, settings["hit_cost"], settings["hit_margin"])
 

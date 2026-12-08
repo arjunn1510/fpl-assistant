@@ -1,7 +1,4 @@
-"""Step 4: simple rules the real model must beat.
-
-Run from backend/:  uv run python -m fpl.training.baselines
-"""
+"""Simple baselines the model must beat."""
 
 import pandas as pd
 import yaml

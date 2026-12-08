@@ -1,8 +1,6 @@
-"""Step 13b: would following the advice have scored points? Replay a past season week by week.
+"""Replay a past season week by week, following the advice, and score it on real points.
 
-Run from backend/:  uv run python -m fpl.advisor.backtest [--season 2024-25]   (~15 min: 2 x 37 x 3 solver runs)
-
-Three managers start from the same GW1 squad (the advisor's own pick) and are scored on REAL points:
+Three managers start from the same GW1 squad (the advisor's own pick):
   advisor       model predictions, 0-2 transfers a week (with hits), best XI and captain
   no transfers  model predictions for XI and captain, but the GW1 squad is kept all season
   last-5        the same optimiser, but "average of the last 5 games" as the predictions
@@ -22,7 +20,7 @@ from fpl.data.fetch import BACKEND, CONFIG
 from fpl.features.build import TARGET, build_features, feature_columns, history_columns, load_history
 from fpl.training.train import make_lgbm
 
-BUDGET = 1000  # £100.0m, in tenths
+BUDGET = 1000  # tenths of £m
 LAST_GW = 38
 HORIZON = 3
 
@@ -54,7 +52,7 @@ def players_table(rows: pd.DataFrame, pred: pd.Series, squad: set[int], last_inf
     info = pd.concat([info.assign(availability=1.0), last_info.loc[gone].assign(availability=0.0)])
     gws = sorted(rows["GW"].unique().tolist())
     grid = pd.MultiIndex.from_product([info.index, gws], names=["element", "GW"])
-    long = long.set_index(["element", "GW"]).reindex(grid, fill_value=0).reset_index()  # blank gameweek: 0
+    long = long.set_index(["element", "GW"]).reindex(grid, fill_value=0).reset_index()
     return wide(long.join(info.assign(news=""), on="element"))
 
 
@@ -98,7 +96,7 @@ def simulate(df: pd.DataFrame, predict: Callable[[pd.DataFrame], np.ndarray], st
         players, gws = players_table(rows, pd.Series(predict(rows), index=rows.index), squad, last_info)
 
         n, hit = 0, 0
-        if transfers and gw > 1:  # GW1 is the starting pick, before any transfers
+        if transfers and gw > 1:
             _, best = recommend(players, squad, bank, free, settings)
             budget = int(players.loc[list(squad), "cost"].sum()) + bank
             n, hit, squad = best["n"], best["hit"], best["squad"]
@@ -132,7 +130,6 @@ def main() -> None:
     def last5_points(rows: pd.DataFrame) -> np.ndarray:
         return rows["points_avg5"].fillna(0).to_numpy()
 
-    # Starting squad: the advisor's best 15 for GW1-3 within £100m, from no squad at all.
     rows = window_rows(play, 1, windows)
     players, _ = players_table(rows, pd.Series(model_points(rows), index=rows.index), set(), pd.DataFrame())
     first = best_squad(players, set(), BUDGET, 0, settings["max_per_club"])

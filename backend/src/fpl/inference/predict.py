@@ -1,8 +1,4 @@
-"""Step 7b: predicted points for every player over the next few gameweeks, from live FPL data.
-
-Run from backend/:  uv run python -m fpl.training.final   (once, to train and save the model)
-                    uv run python -m fpl.inference.predict
-"""
+"""Predicted points for every player over the next few gameweeks, from live FPL data."""
 
 import json
 from pathlib import Path
@@ -23,7 +19,7 @@ def availability(players: pd.DataFrame) -> pd.Series:
     """Chance of playing, 0-1. FPL leaves the chance empty when there is no news.
 
     Empty + status "a" (available) -> 1. Empty + any other status (injured, suspended, left the club) -> 0.
-    shortcut: next round's chance is used for every gameweek ahead; upgrade with return dates parsed from `news`.
+    Next round's chance is used for every gameweek ahead.
     """
     chance = players["chance_of_playing_next_round"] / 100
     return chance.fillna((players["status"] == "a").astype(float))
@@ -55,7 +51,7 @@ def live_rows(players: pd.DataFrame, summaries: dict[int, dict], fixtures: pd.Da
 def future_features(df: pd.DataFrame, windows: list[int]) -> pd.DataFrame:
     """Build features, then keep only upcoming fixtures, all with form as of today.
 
-    Form is frozen: every upcoming fixture gets the features of the player's NEXT fixture, because later ones
+    Form is frozen: every upcoming fixture gets the features of the player's next fixture, because later ones
     would otherwise "see" earlier upcoming fixtures that have no results yet. Only the fixture details change.
     """
     df = build_features(df, windows)

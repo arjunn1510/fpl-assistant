@@ -17,9 +17,9 @@ class SeasonNotStarted(Exception):
 @dataclass
 class Team:
     team_id: int
-    squad: set[int]  # the 15 player ids
-    bank: int        # money in the bank, tenths of £m
-    history: dict    # `current` (one row per gameweek played) and `chips`
+    squad: set[int]
+    bank: int  # tenths of £m
+    history: dict  # FPL's `current` and `chips` lists
 
 
 def load_team(team_id: int) -> Team:

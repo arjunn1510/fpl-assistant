@@ -1,1 +1,1 @@
-"""Step 1: download raw data (vaastav CSVs, official FPL API), cache it, validate its columns."""
+"""Download, cache and validate raw data (vaastav archive, FPL API)."""

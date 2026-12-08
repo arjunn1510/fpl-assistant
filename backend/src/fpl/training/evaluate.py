@@ -1,4 +1,4 @@
-"""MAE (mean absolute error): the average number of points a prediction is off by. Lower is better."""
+"""Evaluation metrics: MAE breakdowns and starter rank correlation."""
 
 import pandas as pd
 
@@ -18,7 +18,7 @@ def mae_breakdown(rows: pd.DataFrame, pred: pd.Series, target: str) -> pd.Series
 
 
 def starter_rank_corr(rows: pd.DataFrame, pred: pd.Series, target: str) -> float:
-    """Does the model put starters (60+ minutes) in the right ORDER? Spearman rank correlation per gameweek, averaged.
+    """Does the model put starters (60+ minutes) in the right order? Spearman rank correlation per gameweek, averaged.
 
     1 = perfect order, 0 = random, -1 = backwards. Picking an XI or a captain is a ranking job within one gameweek,
     so this matters as much as MAE.

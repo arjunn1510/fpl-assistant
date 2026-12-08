@@ -1,8 +1,4 @@
-"""Step 8: best starting XI, bench order, captain and vice-captain for the next gameweek.
-
-Run from backend/:  uv run python -m fpl.advisor.xi --team <your FPL team id>
-(needs artifacts/predictions.csv from `uv run python -m fpl.inference.predict`)
-"""
+"""Best starting XI, bench order, captain and vice-captain for the next gameweek."""
 
 import argparse
 
@@ -11,7 +7,7 @@ import pandas as pd
 from fpl.advisor.team import SeasonNotStarted, TeamNotFound, load_team
 from fpl.inference.predict import PREDICTIONS
 
-# FPL formation rules: exactly 1 GK, and at least this many of each outfield position, 11 players in total.
+# Minimum per outfield position in a legal XI (plus exactly 1 GK).
 MIN_OUTFIELD = {"DEF": 3, "MID": 2, "FWD": 1}
 SQUAD_SHAPE = {"GK": 2, "DEF": 5, "MID": 5, "FWD": 3}
 
@@ -31,12 +27,11 @@ def best_xi(squad: pd.DataFrame) -> pd.DataFrame:
     must = pd.concat([outfield[outfield["position"] == pos].head(n) for pos, n in MIN_OUTFIELD.items()])
     free = outfield.drop(must.index).head(10 - len(must))
     starters = pd.concat([gks.head(1), must, free])
-    # FPL bench: the spare GK has its own slot; outfield subs in order, best first (they come on first).
     bench = pd.concat([gks.iloc[1:], outfield[~outfield.index.isin(starters.index)]])
 
     out = pd.concat([starters.assign(role="XI"), bench.assign(role=["bench GK", "bench 1", "bench 2", "bench 3"])])
     # Captain: best predicted starter who is not ruled out. Points are already scaled by availability,
-    # so a doubtful star only wins if his reduced score is still the highest.
+    # so a doubtful player only wins if the reduced score is still the highest.
     available = starters[starters["availability"] > 0].sort_values("pred_points", ascending=False)
     if len(available) < 2:
         raise ValueError("fewer than 2 available starters: cannot pick a captain and vice-captain")
@@ -66,7 +61,6 @@ def main() -> None:
     except (TeamNotFound, SeasonNotStarted, ValueError) as e:
         raise SystemExit(f"error: {e}")
 
-    # Display: XI as GK, DEF, MID, FWD; the bench stays in substitution order from best_xi.
     is_xi = result["role"] == "XI"
     order = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
     result = pd.concat([result[is_xi].sort_values("position", key=lambda s: s.map(order)), result[~is_xi]])
