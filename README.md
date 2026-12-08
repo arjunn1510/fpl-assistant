@@ -1,124 +1,179 @@
 # FPL Assistant
 
-Predicts each Fantasy Premier League player's points for upcoming fixtures, then recommends your best XI, captain and transfers. Built step by step as an ML learning project. See [PLAN.md](PLAN.md) for the full plan.
+Predicts every Fantasy Premier League player's points for the next three gameweeks, then picks your best XI, captain and transfers with an integer-programming optimiser.
 
-## Repo layout
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![CI](https://github.com/arjunn1510/fpl-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/arjunn1510/fpl-assistant/actions/workflows/ci.yml)
+
+Demo video: [link coming soon]
+
+## The problem
+In FPL you manage a 15-player squad on a £100m budget and score points from real Premier League matches. Each week you choose a starting XI, a captain (double points) and up to a few transfers, where every extra transfer costs 4 points.
+
+Predicting points is hard: managers rotate players without warning, fixtures vary in difficulty, a single goal swings a score from 2 to 8, and about 60% of player-fixture rows are players who did not play at all. The 2025-26 season also changed the scoring rules (defensive contribution points).
+
+## How it works
+```mermaid
+flowchart LR
+    A[vaastav archive<br/>2022-23 to 2026-27] --> C[Leak-free features<br/>rolling form, minutes, xG/xA,<br/>difficulty, price]
+    B[Official FPL API<br/>live players and fixtures] --> C
+    C --> D[LightGBM<br/>points per fixture]
+    D --> E[Predictions<br/>next 3 gameweeks,<br/>x chance of playing]
+    E --> F[Best XI + captain]
+    E --> G[Transfer optimiser<br/>pulp + HiGHS]
+    F --> H[FastAPI]
+    G --> H
+    H --> I[Next.js page]
 ```
-backend/    Python: data, features, model training, predictions, advisor, API  → backend/README.md
-frontend/   Next.js web page                                                 → frontend/README.md
-PLAN.md     The full plan and decisions
-```
-
-## Status
-| Step | What | Status |
-|---|---|---|
-| 0 | Project setup | ✅ done |
-| 1 | Fetch and cache data | ✅ done |
-| 2 | Features | ✅ done |
-| 3–4 | Time-based split + baselines | ✅ done |
-| 5 | Ridge + LightGBM | ✅ done |
-| 6 | Run log + objective comparison | ✅ done |
-| 7 | Final test + next-3-gameweek predictions | ✅ done |
-| 8 | Best XI, bench, captain | ✅ done |
-| 9 | Transfer advisor | ✅ done |
-| 10 | FastAPI | ✅ done |
-| 11 | Web page | ✅ done |
-| 12 | Team/opponent strength features | ❌ tried, no gain, reverted |
-| 13a | Form carried across seasons | ❌ tried, worse early season, reverted |
-| 13b | Advice backtest (replay a season) | ✅ done |
-| 14 | Minutes model (3 LightGBM models) | ❌ tried, tie, reverted |
-| 15 | Hit rule: a hit must win by 8+ points | ✅ done, +38 / +44 / +94 a season |
-
-## Quick start
-Requires [uv](https://docs.astral.sh/uv/).
-```bash
-cd backend
-uv sync          # install exact versions from uv.lock
-uv run pytest    # run tests
-uv run python -m fpl.data.fetch       # step 1: download + cache data, check columns
-uv run python -m fpl.features.build   # step 2: build features, print a summary
-uv run python -m fpl.training.baselines   # steps 3-4: backtest folds + baseline MAE
-uv run python -m fpl.training.train       # steps 5-6: Ridge + LightGBM vs last-5, logs to artifacts/runs.csv
-uv run python -m fpl.training.final       # step 7: final test once, train on all seasons, save model
-uv run python -m fpl.inference.predict     # step 7: predict next 3 GWs -> artifacts/predictions.csv
-uv run python -m fpl.advisor.xi --team <id>   # step 8: best XI, bench order, captain for next GW
-uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # step 9: best 0-2 transfers
-uv run uvicorn fpl.api.main:app --port 8000   # step 10: API (you start it); docs at http://127.0.0.1:8000/docs
-uv run python -m fpl.advisor.backtest [--season 2024-25]   # step 13b: replay a season following the advice (~15 min)
-```
-Then the web page (step 11), in a second terminal: `cd frontend && pnpm install && pnpm dev`, open http://localhost:3000.
-
-## Features (step 2)
-One row per player per fixture, 15 features, all computed from **earlier gameweeks only**:
-- Rolling averages over the last 3 and 5 fixtures: points, minutes, xG, xA
-- `minutes_last`, `starts_last3` (regular starter? tired?), `games_before` (how much history)
-- `difficulty` (FPL's 1–5 rating for this fixture), `was_home`, `price`, `position`
-
-Double gameweeks: both fixtures get the features from before the gameweek, because you pick your team before either game.
-Form resets each season for now (players are matched by a per-season id).
+The same feature code runs for training and for live predictions, so the two cannot drift apart.
 
 ## Data
-- **History:** [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League), `merged_gw.csv` + `fixtures.csv` per season.
-- **Seasons used:** 2022-23, 2023-24 (train), 2024-25 (validate), 2025-26 (final test), 2026-27 (live, GW 1–6 in the archive).
-  Older seasons are skipped: no xG/xA or `starts` before 2022-23.
-- **Live:** official FPL API (`bootstrap-static`, `fixtures`), cached once per day.
-- **Quirks found:** pre-2019 files are Latin-1 encoded; 2024-25 has 322 Assistant Manager ("AM") rows to drop;
-  2025-26 introduced defensive-contribution points (scoring rules changed).
+- **History:** [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League), `merged_gw.csv` and `fixtures.csv` per season. Seasons 2022-23 to 2025-26 are complete (GW 1-38); 2026-27 is the live season. Older seasons are skipped because they have no xG/xA or `starts`.
+- **Live:** the official FPL API (`bootstrap-static`, `fixtures`, per-player history), cached once per day.
+- **Quirks handled:** older files are Latin-1 encoded; 2024-25 has 322 Assistant Manager rows that are not players; expected columns are checked on load so a renamed column fails loudly.
 
-## Results
-MAE = average points a prediction is off by (lower is better). Rolling backtest, two folds:
+One row per player per fixture, 15 features, all computed from earlier gameweeks only:
 
-| Model | train 22-23 → valid 23-24 | train 22-24 → valid 24-25 | valid 24-25, players with 60+ min |
+| Feature | Meaning | Why it helps |
+|---|---|---|
+| `points_avg3`, `points_avg5` | Average points over the last 3 / 5 fixtures | Recent form |
+| `minutes_avg3`, `minutes_avg5`, `minutes_last` | Recent minutes played | Is he a starter? The strongest signal: a player who doesn't play scores 0 |
+| `starts_last3` | Starts in the last 3 fixtures | Regular starter vs rotation risk |
+| `xg_avg3`, `xg_avg5`, `xa_avg3`, `xa_avg5` | Expected goals / assists over recent fixtures | Chance quality, less noisy than actual goals |
+| `games_before` | Fixtures played so far this season | How much history the averages rest on |
+| `difficulty` | FPL's 1-5 rating for this fixture | Easier opponents mean more goals and clean sheets |
+| `was_home` | Home or away | Home teams score more |
+| `price` | Current price | The market's view of player quality |
+| `position` | GK / DEF / MID / FWD | Scoring rules differ by position |
+
+## Model
+**LightGBM** (gradient-boosted trees), trained on 2022-23 and 2023-24, chosen over Ridge regression in a time-based backtest. Trees handle missing history (a player's first game) and the categorical position natively, and pick up non-linear effects such as "0 minutes last game means likely 0 points". Settings live in [backend/configs/train.yaml](backend/configs/train.yaml), with a fixed seed.
+
+The objective is the **mean** (`regression`, squared error), not the median. The median model has a lower MAE, but it under-predicts totals (its predicted total was 55-58% of the actual total on the validation folds, against 97% for the mean model). The optimiser adds predictions up across players and gameweeks, so totals need to be right.
+
+## Evaluation
+**Time-based backtest, never a random split.** Each fold trains on older seasons and validates on the next one, so the model never sees the future. A random split would let it train on GW20 and be tested on GW19.
+
+| Fold | Train | Validate |
+|---|---|---|
+| 1 | 2022-23 | 2023-24 |
+| 2 | 2022-23, 2023-24 | 2024-25 |
+| Final test (looked at once) | 2022-23 to 2024-25 | 2025-26 |
+
+The bar to beat is a simple baseline: each player's average points over their last 5 fixtures.
+MAE = average points a prediction is off by (lower is better). Starter rank correlation = Spearman correlation per gameweek among players who played 60+ minutes, averaged (1 = perfect order, 0 = random); picking an XI and a captain is a ranking problem.
+
+| Model | MAE fold 1 | MAE fold 2 | MAE 60+ min, fold 2 | Rank corr. fold 1 | Rank corr. fold 2 |
+|---|---|---|---|---|---|
+| Last-5 average (baseline) | 1.007 | 1.056 | 2.452 | 0.150 | 0.150 |
+| Ridge | 1.025 | 1.036 | 2.226 | 0.195 | 0.208 |
+| LightGBM, median objective | 0.804 | 0.848 | 2.244 | 0.206 | 0.215 |
+| **LightGBM, mean objective (used)** | **0.960** | **0.992** | **2.206** | 0.175 | **0.231** |
+
+![Backtest MAE by model](docs/figures/mae_by_model.png)
+
+**Final test on 2025-26** (untouched until the model was chosen): MAE 0.966 vs 1.057 for last-5; players with 60+ minutes 2.369 vs 2.656; starter rank correlation 0.137 vs 0.054; calibration (predicted total / actual total) 0.93.
+
+**Honest reading:**
+- The model beats the baseline on every metric, but modestly: 5-6% lower overall MAE and 7-10% lower MAE on regular starters.
+- Most of the median model's big MAE gain comes from players who did not play (MAE 0.13 vs 0.32): predicting near 0 for them is easy and makes the overall MAE look good. The 60+ minutes column is the one that matters for picking a team.
+- The most important feature by far is `minutes_last` (about half of the total gain), then price and recent points. xG/xA add little on top.
+
+**Does the advice actually win points?** `fpl.advisor.backtest` replays a whole season week by week with real points, FPL auto-substitutions and hits, starting from the same squad:
+
+| Season | Advisor | Same optimiser, last-5 predictions | No transfers |
 |---|---|---|---|
-| Global mean | 1.478 | 1.436 | 2.483 |
-| Global median | 1.068 | 1.159 | 3.440 |
-| Last-5 average (bar to beat) | 1.007 | 1.056 | 2.452 |
-| Ridge | 1.025 | 1.036 | 2.226 |
-| **LightGBM** | **0.804** | **0.848** | 2.244 |
+| 2024-25 | 2029 | 2029 | 1636 |
+| 2023-24 | 2009 | 1960 | 1345 |
 
-- LightGBM beats last-5 in both folds (about 20% lower MAE). No overfitting: train MAE 0.83 vs validation 0.80–0.85.
-- Most of the gain is on players who didn't play (0.13 vs 0.32). For 60+ minute starters the gain is about 9%, and Ridge is just as good there.
-- **Objective (step 6):** LightGBM trained to predict the median (`regression_l1`) vs the mean (`regression`).
-  Starter rank correlation (Spearman per gameweek, 60+ min players; 1 = perfect order, 0 = random):
+Making good transfers is worth 390 to 660 points a season. The model itself beats last-5 predictions by only 0 and 49 points, which is within luck. Requiring a hit to beat the no-hit option by 8 predicted points added 38 to 94 points a season in these replays.
 
-  | | fold 23-24 | fold 24-25 |
-  |---|---|---|
-  | last-5 average | 0.150 | 0.150 |
-  | Ridge | 0.195 | 0.208 |
-  | LightGBM `regression_l1` | **0.206** | 0.215 |
-  | LightGBM `regression` | 0.175 | **0.231** |
+Every training run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
 
-  Mixed (each wins one fold). **Step 7 decided it with calibration** (predicted total / actual total, validation folds):
-  `regression_l1` 0.58 / 0.55, `regression` 0.97 / 0.97. The advisor adds predictions up, so we use `regression`.
-- **Final test (step 7, 2025-26, looked at once):** LightGBM `regression` vs last-5: MAE 0.966 vs 1.057;
-  60+ min players 2.369 vs 2.656; starter rank correlation 0.137 vs 0.054; calibration 0.93.
-  2025-26 changed the scoring rules (defensive contributions), so it is harder than the validation seasons.
-- **Predictions (step 7):** `artifacts/predictions.csv`, one row per player per gameweek: predicted points
-  (x chance of playing, doubles summed, blanks 0), expected minutes, fixture count, availability, `limited_data`.
-- **Best XI (step 8):** your team id is the number in the URL of your FPL points page. Starts the best GK, the
-  top 3 DEF / 2 MID / 1 FWD, then the 4 best remaining outfielders (exact, no optimiser needed). Bench: spare GK,
-  then outfielders best first. Captain and vice: the two best starters who are not ruled out.
-- **Transfers (step 9):** integer programming with `pulp` + the HiGHS solver. For exactly 0, 1 and 2 transfers it
-  finds the squad with the most predicted XI points (best XI and captain each gameweek) over the next 3 gameweeks,
-  within budget (squad value + bank), max 3 per club, never buying a ruled-out player. Then it subtracts hits
-  (-4 per transfer beyond the free ones) and recommends the best; ties go to fewer transfers.
-  An option that takes a hit must win by at least 8 predicted points (`transfers.hit_margin`, step 15). About 4 s per run.
-  Free transfers are estimated from your history (wildcard/free hit weeks don't use any); override with `--free-transfers`.
-- **API (step 10):** `GET /predictions?gw=&position=&limit=&offset=` (paged, best first) and
-  `GET /advice/{team_id}?free_transfers=` (best XI + captain for the next GW, transfer options and reasons).
-  Input is validated (bad values get 422), an unknown team gets 404, FPL being down gets 502, and errors are generic.
-  CORS allows only `FPL_CORS_ORIGINS` (default `http://localhost:3000`). At most 2 advice requests run at once (else 429).
-- **Web page (step 11):** enter a team ID, see the best XI with C/VC, the bench, transfer options and reasons.
-  See [frontend/README.md](frontend/README.md).
-- **Advice backtest (step 13b):** replays 2024-25 week by week with real points, auto-subs and hits:
-  advisor 2029 net, last-5 with the same optimiser 2029, advisor max 1 transfer 1942, no transfers 1636.
-  2023-24: advisor 2009, last-5 1960, no transfers 1345. Transfers matter a lot (+390 to +660 a season);
-  the model beats last-5 only slightly (0 and +49), within luck.
-- Every run is appended to `backend/artifacts/runs.csv` (model, fold, MAEs, rank correlation, settings).
-- Top LightGBM features: position, minutes last game, price, recent minutes, points over 5. xG/xA add little on top of these.
+## Transfer optimiser
+An integer program solved with [pulp](https://coin-or.github.io/pulp/) and the HiGHS solver (about 4 s per run). For exactly 0, 1 and 2 transfers it finds the squad with the most predicted points over the next 3 gameweeks:
 
-60% of rows are players who didn't play (0 points), which makes overall MAE look small.
-The 60+ minutes column is the one that matters for picking a team.
+- **Variables:** binary per player: in the squad; starting in gameweek *n*; captain in gameweek *n*.
+- **Objective:** sum of starters' predicted points, with the captain counted twice, over the 3 gameweeks.
+- **Constraints:** 15 players (2 GK, 5 DEF, 5 MID, 3 FWD); a legal XI each gameweek (1 GK, at least 3 DEF, 2 MID, 1 FWD); one captain who starts; squad cost within squad value + bank; at most 3 players per club; exactly *n* players changed; ruled-out players are never bought.
+- **Hits:** each transfer beyond the free ones costs 4 points. A hit must also beat the no-hit option by 8 predicted points, because the optimiser picks players whose predictions are more often too high than too low. Ties go to fewer transfers.
+- **Free transfers** are estimated by replaying the team's history (wildcard and free hit weeks don't use any), and can be overridden.
 
-## Known limits
-See "Known limits" in [PLAN.md](PLAN.md).
+The best XI for a single gameweek needs no solver: the best GK plus the top 3 DEF, 2 MID and 1 FWD must start, and the 4 remaining places go to the highest predicted outfielders.
+
+## Tech stack
+| Tool | Why |
+|---|---|
+| Python 3.12 + uv | Fast, locked, reproducible installs |
+| pandas | Loading, cleaning and rolling features |
+| LightGBM | Strong on tabular data, handles missing values and categories |
+| scikit-learn | Ridge baseline model and preprocessing |
+| pulp + HiGHS | Readable integer programming with a fast open-source solver |
+| FastAPI + Pydantic | Typed, validated API with docs generated at `/docs` |
+| Next.js + React + Tailwind | Web page with server-side calls to the API |
+| pytest, ruff, GitHub Actions | Tests, lint and formatting, run on every push |
+
+## Installation and usage
+Requires [uv](https://docs.astral.sh/uv/) (and Node.js + pnpm for the web page). Commands run from `backend/`:
+```bash
+cd backend
+uv sync                                      # install exact versions from uv.lock
+uv run python -m fpl.data.fetch              # download and cache the data (into backend/data/)
+uv run python -m fpl.training.baselines      # baseline MAE per fold
+uv run python -m fpl.training.train          # Ridge + LightGBM vs baseline on the backtest folds
+uv run python -m fpl.training.plots          # redraw docs/figures/mae_by_model.png
+uv run python -m fpl.training.final          # final test once, then train on all seasons and save the model
+uv run python -m fpl.inference.predict       # predict the next 3 gameweeks -> artifacts/predictions.csv
+uv run python -m fpl.advisor.xi --team <id>                           # best XI, bench and captain
+uv run python -m fpl.advisor.transfers --team <id> [--free-transfers N]   # best 0-2 transfers
+uv run python -m fpl.advisor.backtest [--season 2024-25]              # replay a season (~15 min)
+uv run uvicorn fpl.api.main:app --port 8000  # API; docs at http://127.0.0.1:8000/docs
+```
+Your team id is the number in the URL of your FPL points page. For the web page, in a second terminal: `cd frontend && pnpm install && pnpm dev`, then open http://localhost:3000.
+
+API: `GET /predictions?gw=&position=&limit=&offset=` (paged, best first) and `GET /advice/{team_id}?free_transfers=`. Input is validated (422), an unknown team returns 404, the FPL API being down returns 502, and error messages are generic. CORS allows only `FPL_CORS_ORIGINS` (default `http://localhost:3000`).
+
+## Project structure
+```
+backend/
+  configs/train.yaml      seed, seasons, folds, hyperparameters, FPL rules
+  src/fpl/
+    data/                 download, cache, validate raw data
+    features/             leak-free feature engineering
+    training/             time-based split, baselines, training, metrics, run log, plots
+    inference/            predictions for upcoming gameweeks from live data
+    advisor/              best XI, transfer optimiser, season replay
+    api/                  FastAPI app and response models
+  tests/                  pytest, no network
+frontend/                 Next.js page
+docs/figures/             result plots
+PLAN.md                   design decisions and experiment log
+```
+
+## Testing
+```bash
+cd backend
+uv run pytest            # 55 tests, no network or data needed
+uv run ruff check .      # lint
+uv run ruff format --check .
+```
+Tests cover leakage (a fixture's features never use its own result or a later one, including double gameweeks), schema checks, the XI formation and captaincy, the optimiser (budget, max 3 per club, hit cost, ruled-out players), free-transfer estimation, double and blank gameweeks, auto-substitutions in the replay, and the API endpoints.
+
+## Design decisions and challenges
+- **Data leakage.** Every rolling feature is shifted by one fixture, so a row only sees results from before its own kickoff. A test checks this directly.
+- **Double gameweeks.** You pick your team before both fixtures, so the second fixture must not see the first one's result. Both fixtures get the features from before the gameweek. In predictions, double gameweeks sum both fixtures and blank gameweeks score 0.
+- **Frozen form for future gameweeks.** Predictions for GW+1 and GW+2 use form as of today; otherwise later fixtures would "see" earlier ones that have no results yet. The season replay freezes form the same way.
+- **Mean vs median objective.** The median model wins on MAE but under-predicts totals by over 40%, which breaks an optimiser that sums predictions. Choosing by calibration rather than by MAE alone was the key modelling decision.
+- **Negative results are kept.** Team and opponent strength features, carrying form across seasons and a separate minutes model were all tried and reverted because they did not beat the current model. They are recorded in [PLAN.md](PLAN.md).
+
+## Limitations and future work
+- The model's edge over a last-5 average is real but small; in the season replays most of the value comes from the optimiser, not the predictions.
+- Form resets every season, so early-season predictions rest on little data.
+- Selling price is taken as the current price; the real value needs an authenticated API call.
+- Next round's chance of playing is applied to all 3 gameweeks, so an injured player stays at 0 even if back by GW+2.
+- Fatigue ignores European and cup games.
+- Next steps: predict minutes and points-per-minute separately with calibrated probabilities, add bookmaker odds as features, and plan chips (wildcard, bench boost).
+
+## License
+[MIT](LICENSE)

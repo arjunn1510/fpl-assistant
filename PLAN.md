@@ -5,16 +5,12 @@ A web app. You enter your FPL team ID and it tells you:
 - **Next gameweek:** best XI, bench order, captain and vice-captain, and who to replace if injured or tired.
 - **Transfers:** whether to make one, judged over the **next 3 gameweeks**, with a plain-English reason for each suggestion.
 
-**Learning style:** each step is built, explained (what and why), and shown with its commands and output before moving on.
-
 ## Project rules
 - Python 3.12 with **uv** (`uv.lock` committed). **pnpm** for the web page.
 - Settings live in `configs/*.yaml`. Seeds are fixed.
 - **`README.md`** is updated after every new feature or change: what the project does, how to run it, current results, known limits.
 - **`PLAN.md`** (this file) is kept up to date as decisions change.
-- Git is local only, with a commit per working step. No pushing. `backend/data/` and `backend/artifacts/` are never committed.
-- Dev servers are run by the user only.
-- Every step shows the command and its output.
+- One commit per working step. `backend/data/` and `backend/artifacts/` are never committed.
 
 ## Repo layout
 ```
